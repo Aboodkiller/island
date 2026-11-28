@@ -714,7 +714,8 @@ class MediaWorker(threading.Thread):
                     shuf, rep, srcs = self.extras(s, info)
                     out = dict(title=meta[0], artist=meta[1], album=meta[2],
                                app=app[:18], playing=playing, pos=round(min(pos, end) if end else pos, 1),
-                               dur=round(end, 1), art=self.art, seek=can_seek, shuf=shuf, rep=rep, srcs=srcs)
+                               dur=round(end, 1), art=self.art, seek=can_seek, shuf=shuf, rep=rep, srcs=srcs,
+                               aumid=(s.source_app_user_model_id or "")[:200])
                 if out != self.last:
                     self.last = out
                     self.emit(out)
@@ -2486,7 +2487,7 @@ class Host(QWidget):
             jc = self.__dict__.setdefault("_js_fn", {})
             jc[fn] = jc.get(fn, 0) + 1
             self.bridge.push.emit(fn, a)
-        if d is not None and d.ready and fn in DASH_FNS:
+        if d is not None and d.ready and fn in DECK_FNS:          # r65: the dashboard is the deck UI now
             d.js(fn, a)
         k = getattr(self, "desk", None)
         if k is not None and k.ready and fn in DESK_FNS:
@@ -2501,10 +2502,16 @@ class Host(QWidget):
             L.broadcast(fn, a)
 
     def deck_push(self, fn, arg):
-        """Only to the decks (things the island itself already has)."""
-        L = self.lan
+        """Only to the decks (things the island itself already has): the phone / tablet ones and the PC's dashboard."""
+        L, d = self.lan, getattr(self, "dash", None)
+        dash = d is not None and d.ready and (fn != "decknote" or self.hidden_fs)   # the island shows its own notes
+        if not ((L is not None and L.clients) or dash):
+            return
+        a = json.dumps(arg, ensure_ascii=False, default=str) if arg is not None else ""
         if L is not None and L.clients:
-            L.broadcast(fn, json.dumps(arg, ensure_ascii=False, default=str) if arg is not None else "")
+            L.broadcast(fn, a)
+        if dash:
+            d.js(fn, a)
 
     # ---------------------------------------------------------- dashboard
     def set_dash(self, scr):
@@ -2526,6 +2533,7 @@ class Host(QWidget):
             if self.ready:
                 self.hud("screen", f"Dashboard on monitor {n}", act=["Close"], cb=[lambda: self.set_dash(None)], ms=3500)
         self.save_state()
+        self.sound_sync()
 
     def dash_screen(self):
         want = self.state.get("dash")
@@ -2555,29 +2563,12 @@ class Host(QWidget):
             if not d.ready:
                 print("dashboard: page ready")
             d.ready = True
-            self.push_settings()
-            self.push_data()
-            if self.media.last:
-                self._art_sent = None
-                self.push_media(self.media.last)
-            s = self.sys.sample()
-            if s:
-                self.js("sys", s)
-            if getattr(self, "_wx", None):
-                self.js("wx", self._wx)
-            if self._lyr:
-                self.js("lyrics", self._lyr)
-            self.js("launch", getattr(self, "_launch_js", []))
-            self.push_timers()
-            self._sysx = None
-            st = getattr(self, "sp_state", None)
-            if st:
-                self.js("spstate", {k: v for k, v in st.items() if k != "at"})
+            self.sound_sync()
+            self.deck_snapshot()                  # r65: the same full update a deck gets
         elif name == "dash_close":
             self.set_dash(None)
-        elif name in ("toggle", "ex", "water", "launch", "media_toggle", "media_next", "media_prev", "media_seek",
-                      "media_shuffle", "media_repeat", "media_like", "media_src"):
-            self.on_action(name, arg)
+        else:
+            self.deck_action(name, arg)
 
     def own_hwnds(self):
         own = {int(self.winId())}
@@ -2982,16 +2973,17 @@ class Host(QWidget):
             import traceback
             traceback.print_exc()
 
-    def app_icon(self, exe):
-        """The app's own Windows icon as a data URL (cached per exe)."""
+    def app_icon(self, exe, size=64):
+        """The app's own Windows icon as a data URL (cached per exe and size)."""
         if not exe:
             return None
-        if exe not in self._icons:
+        ck = exe if size == 64 else (exe, size)
+        if ck not in self._icons:
             url = None
             try:
                 from PySide6.QtWidgets import QFileIconProvider
                 from PySide6.QtCore import QFileInfo, QBuffer, QByteArray
-                pm = QFileIconProvider().icon(QFileInfo(exe)).pixmap(64, 64)
+                pm = QFileIconProvider().icon(QFileInfo(exe)).pixmap(size, size)
                 if not pm.isNull():
                     ba = QByteArray()
                     buf = QBuffer(ba)
@@ -3001,8 +2993,60 @@ class Host(QWidget):
                     url = "data:image/png;base64," + bytes(ba.toBase64()).decode()
             except Exception as e:
                 print("icon:", e)
-            self._icons[exe] = url
-        return self._icons[exe]
+            self._icons[ck] = url
+        return self._icons[ck]
+
+    # r65: a song with no cover shows the playing app's icon (the page dresses it up as a cover)
+    MEDIA_EXE = {"chrome": "chrome.exe", "msedge": "msedge.exe", "firefox": "firefox.exe", "308046b0af4a39cb": "firefox.exe",
+                 "opera": "opera.exe", "brave": "brave.exe", "vivaldi": "vivaldi.exe", "spotify": "spotify.exe",
+                 "spotifyab.spotifymusic_zpdnekdrzrea0": "spotify.exe", "discord": "discord.exe"}
+
+    def _noart_check(self):
+        m = getattr(self, "_win_media", None)
+        if m and m.get("title") and not m.get("art"):
+            self._push_media(self.media_merged(m))
+
+    def media_icon(self, aumid, app):
+        """The playing app's icon (data URL) from its media-session id: a running exe of that name, a Store app's exe,
+        or the mixer's row for it. Cached per app; a miss is retried after 5 minutes."""
+        key = (aumid or app or "").strip().lower()
+        if not key:
+            return None
+        cache = self.__dict__.setdefault("_micons", {})
+        hit = cache.get(key)
+        if hit is not None and (hit[0] or time.time() - hit[1] < 300):
+            return hit[0]
+        url = None
+        try:
+            head = (aumid or "").split("!")[0]
+            tail = head.split("\\")[-1].lower()
+            want = tail if tail.endswith(".exe") else self.MEDIA_EXE.get(tail, "")
+            pkg = head.split("_")[0].lower() + "_" if "!" in (aumid or "") and "_" in head and "\\" not in head else ""
+            exe = None
+            if WIN and (want or pkg):
+                import psutil
+                for p in psutil.process_iter(["name", "exe"] if pkg else ["name"]):
+                    nm = (p.info.get("name") or "").lower()
+                    ex = p.info.get("exe") or "" if pkg else ""
+                    if (want and nm == want) or (pkg and ("\\windowsapps\\" + pkg) in ex.lower()):
+                        try:
+                            exe = ex or p.exe()
+                        except Exception:
+                            exe = None
+                        if exe:
+                            break
+            if exe:
+                url = self.app_icon(exe, 128)
+            if not url:
+                a = str(app or "").lower().split(" ")[0]
+                for x in ((self._snd or {}).get("apps") or []):
+                    if a and a != "browser" and a in str(x.get("name") or "").lower() and x.get("icon"):
+                        url = x["icon"]
+                        break
+        except Exception as e:
+            print("media icon:", e)
+        cache[key] = (url, time.time())
+        return url
 
     def push_sound(self, snd):
         if snd and "adev" in snd:                       # the device lists (r22)
@@ -3081,6 +3125,19 @@ class Host(QWidget):
 
     def _push_media(self, m):
         self._media_remote = bool(m and m.get("remote"))
+        if m and m.get("title") and not m.get("art") and not m.get("remote"):
+            # r65: no cover -> the app's own icon. Players often send the cover a moment after the title, so only once
+            # the song has gone 2.5 s without one (a recheck covers a paused song that sends no more updates)
+            k, na = (m.get("title"), m.get("artist"), m.get("app")), getattr(self, "_noart", None)
+            if not na or na[0] != k:
+                self._noart = na = (k, time.time())
+                QTimer.singleShot(2700, self._noart_check)
+            if time.time() - na[1] >= 2.5:
+                ic = self.media_icon(m.get("aumid"), m.get("app"))
+                if ic:
+                    m = dict(m, art=ic, aicon=True)
+        if m and "aumid" in m:
+            m = {k: v for k, v in m.items() if k != "aumid"}
         # the cover is a big data: URL and polls come every 1.2 s while playing: only send it when it
         # changes (art=1 means "same cover as last time", the page keeps its copy)
         art = (m or {}).get("art")
@@ -5676,81 +5733,84 @@ class Host(QWidget):
         elif kind == "deck_hello":
             self.deck_snapshot()
         elif kind == "deck_do":
-            name, a = arg.get("name"), arg.get("arg")
-            try:
-                if name == "cmd":
-                    self.handle_cmd(str(a or "")[:200])
-                elif name == "deck_tiles":
-                    self.save_deck_tiles(a)
-                elif name == "note_act" and isinstance(a, list) and len(a) == 2:
-                    self.note_act(str(a[0]), int(a[1]))
-                elif name == "sp_search" and isinstance(a, dict):
-                    q, sid = str(a.get("q") or "").strip()[:120], str(a.get("id") or "")[:20]
-                    if not q:
-                        pass
-                    elif not self.spotify.listening() or not self.sp_live():
-                        self.deck_push("spsearch", dict(id=sid, q=q, items=[], error="Spotify isn't open on the PC"))
-                    else:
-                        print("deck: spotify search", repr(q[:40]), f"(bridge v{getattr(self, 'sp_ver', 0)})")
-                        self.spotify.send_cmd("search", q=q, id=sid)
-                elif name in ("sp_play", "sp_queue") and isinstance(a, str) and re.match(r"^spotify:track:[A-Za-z0-9]{10,40}$", a):
-                    self.spotify.send_cmd("play" if name == "sp_play" else "queue", uri=a)
-                    if name == "sp_queue":
-                        self.hud("ok", "Added to the queue", ms=1300)
-                elif name == "sp_lib":
-                    if not self.sp_live():
-                        self.deck_push("splib", dict(items=[], liked=0, error="Spotify isn't open on the PC"))
-                    elif getattr(self, "sp_ver", 0) < self.SP_VER:
-                        self.sp_now_push(force=True)
-                    else:
-                        lib = getattr(self, "sp_lib", None)
-                        if lib and lib.get("items") and time.time() - lib["at"] < 600:
-                            self.deck_push("splib", {k: v for k, v in lib.items() if k != "at"})   # instant, then fresh
-                        self.spotify.send_cmd("lib")
-                elif name == "sp_tracks" and isinstance(a, dict) and re.match(r"^spotify:(playlist:[A-Za-z0-9]{10,40}|album:[A-Za-z0-9]{10,40}|collection:tracks)$", str(a.get("uri") or "")):
-                    try:
-                        off = max(0, min(20000, int(a.get("offset") or 0)))
-                    except (TypeError, ValueError):
-                        off = 0
-                    if self.sp_live():
-                        self.spotify.send_cmd("tracks", uri=str(a["uri"]), offset=off)
-                    else:
-                        self.deck_push("sptracks", dict(uri=str(a["uri"]), offset=off, total=0, name="", img="", items=[], error="Spotify isn't open on the PC"))
-                elif name == "sp_playctx" and isinstance(a, dict) and re.match(r"^spotify:(playlist:[A-Za-z0-9]{10,40}|album:[A-Za-z0-9]{10,40}|collection:tracks)$", str(a.get("ctx") or "")):
-                    t = str(a.get("uri") or "")
-                    extra = dict(ctx=str(a["ctx"]))
-                    if re.match(r"^spotify:(track|episode):[A-Za-z0-9]{10,40}$", t):
-                        extra["uri"] = t
-                    if a.get("shuffle") is not None:
-                        extra["shuffle"] = bool(a.get("shuffle"))
-                    self.spotify.send_cmd("playctx", **extra)
-                elif name == "sp_update":
-                    self.spicetify_apply()
-                elif name == "sp_devices":
-                    if self.spotify.listening():
-                        self.spotify.send_cmd("devices")
-                    else:
-                        self.deck_push("spdevices", dict(items=[], error="Spotify isn't open on the PC"))
-                elif name == "sp_transfer" and isinstance(a, dict) and a.get("id"):
-                    self.spotify.send_cmd("transfer", id=str(a["id"])[:80], local=bool(a.get("local")))
-                    self.hud("ok", "Spotify", r=f"playing on {str(a.get('name') or 'that device')[:24]}", ms=1600)
-                elif name == "deck_scenes":
-                    self.save_deck_scenes(a)
-                elif name == "clips_get":
-                    self.deck_push("deckclips", self.clips[:8] if self.settings.get("clips") else [])
-                elif name == "clip_set" and isinstance(a, str) and a.strip():
-                    t = a[:20000]
-                    QApplication.clipboard().setText(t)
-                    self.clips = [t] + [c for c in self.clips if c != t][:19]
-                    self.hud("ok", "Copied from your phone", r=t.replace("\n", " ")[:40], ms=1800)
-                elif name in DECK_DO:
-                    self.on_action(name, a)
-            except Exception as ex:
-                print("deck action:", name, ex)
+            self.deck_action(arg.get("name"), arg.get("arg"))
+
+    def deck_action(self, name, a):
+        """A tap on a deck: the phone / tablet ones (over the LAN) and the PC's dashboard (r65)."""
+        try:
+            if name == "cmd":
+                self.handle_cmd(str(a or "")[:200])
+            elif name == "deck_tiles":
+                self.save_deck_tiles(a)
+            elif name == "note_act" and isinstance(a, list) and len(a) == 2:
+                self.note_act(str(a[0]), int(a[1]))
+            elif name == "sp_search" and isinstance(a, dict):
+                q, sid = str(a.get("q") or "").strip()[:120], str(a.get("id") or "")[:20]
+                if not q:
+                    pass
+                elif not self.spotify.listening() or not self.sp_live():
+                    self.deck_push("spsearch", dict(id=sid, q=q, items=[], error="Spotify isn't open on the PC"))
+                else:
+                    print("deck: spotify search", repr(q[:40]), f"(bridge v{getattr(self, 'sp_ver', 0)})")
+                    self.spotify.send_cmd("search", q=q, id=sid)
+            elif name in ("sp_play", "sp_queue") and isinstance(a, str) and re.match(r"^spotify:track:[A-Za-z0-9]{10,40}$", a):
+                self.spotify.send_cmd("play" if name == "sp_play" else "queue", uri=a)
+                if name == "sp_queue":
+                    self.hud("ok", "Added to the queue", ms=1300)
+            elif name == "sp_lib":
+                if not self.sp_live():
+                    self.deck_push("splib", dict(items=[], liked=0, error="Spotify isn't open on the PC"))
+                elif getattr(self, "sp_ver", 0) < self.SP_VER:
+                    self.sp_now_push(force=True)
+                else:
+                    lib = getattr(self, "sp_lib", None)
+                    if lib and lib.get("items") and time.time() - lib["at"] < 600:
+                        self.deck_push("splib", {k: v for k, v in lib.items() if k != "at"})   # instant, then fresh
+                    self.spotify.send_cmd("lib")
+            elif name == "sp_tracks" and isinstance(a, dict) and re.match(r"^spotify:(playlist:[A-Za-z0-9]{10,40}|album:[A-Za-z0-9]{10,40}|collection:tracks)$", str(a.get("uri") or "")):
+                try:
+                    off = max(0, min(20000, int(a.get("offset") or 0)))
+                except (TypeError, ValueError):
+                    off = 0
+                if self.sp_live():
+                    self.spotify.send_cmd("tracks", uri=str(a["uri"]), offset=off)
+                else:
+                    self.deck_push("sptracks", dict(uri=str(a["uri"]), offset=off, total=0, name="", img="", items=[], error="Spotify isn't open on the PC"))
+            elif name == "sp_playctx" and isinstance(a, dict) and re.match(r"^spotify:(playlist:[A-Za-z0-9]{10,40}|album:[A-Za-z0-9]{10,40}|collection:tracks)$", str(a.get("ctx") or "")):
+                t = str(a.get("uri") or "")
+                extra = dict(ctx=str(a["ctx"]))
+                if re.match(r"^spotify:(track|episode):[A-Za-z0-9]{10,40}$", t):
+                    extra["uri"] = t
+                if a.get("shuffle") is not None:
+                    extra["shuffle"] = bool(a.get("shuffle"))
+                self.spotify.send_cmd("playctx", **extra)
+            elif name == "sp_update":
+                self.spicetify_apply()
+            elif name == "sp_devices":
+                if self.spotify.listening():
+                    self.spotify.send_cmd("devices")
+                else:
+                    self.deck_push("spdevices", dict(items=[], error="Spotify isn't open on the PC"))
+            elif name == "sp_transfer" and isinstance(a, dict) and a.get("id"):
+                self.spotify.send_cmd("transfer", id=str(a["id"])[:80], local=bool(a.get("local")))
+                self.hud("ok", "Spotify", r=f"playing on {str(a.get('name') or 'that device')[:24]}", ms=1600)
+            elif name == "deck_scenes":
+                self.save_deck_scenes(a)
+            elif name == "clips_get":
+                self.deck_push("deckclips", self.clips[:8] if self.settings.get("clips") else [])
+            elif name == "clip_set" and isinstance(a, str) and a.strip():
+                t = a[:20000]
+                QApplication.clipboard().setText(t)
+                self.clips = [t] + [c for c in self.clips if c != t][:19]
+                self.hud("ok", "Copied from your phone", r=t.replace("\n", " ")[:40], ms=1800)
+            elif name in DECK_DO:
+                self.on_action(name, a)
+        except Exception as ex:
+            print("deck action:", name, ex)
 
     def sound_sync(self):
-        """The mixer is read while the island's sound panel is open OR a deck is connected."""
-        self.audio.watch(bool(getattr(self, "snd_pc", False)) or getattr(self, "deck_n", 0) > 0)
+        """The mixer is read while the island's sound panel is open OR a deck is connected OR the dashboard is up."""
+        self.audio.watch(bool(getattr(self, "snd_pc", False)) or getattr(self, "deck_n", 0) > 0 or getattr(self, "dash", None) is not None)
 
     def deck_note(self, t):
         """A notification to the decks too: the island hides behind fullscreen games, the phone doesn't."""
@@ -5795,7 +5855,7 @@ class Host(QWidget):
 
     def game_tick(self):
         """While a deck is open: tell it when a game is in front (it switches to game mode)."""
-        if getattr(self, "deck_n", 0) <= 0:
+        if getattr(self, "deck_n", 0) <= 0 and getattr(self, "dash", None) is None:
             return
         g = self.fg_game() or (self.hidden_fs and getattr(self, "_game", None) and self._game["name"]) or None
         cur = getattr(self, "_game", None)
@@ -5869,6 +5929,7 @@ class Host(QWidget):
             self.js("lyrics", self._lyr)
         self.js("launch", getattr(self, "_launch_js", []))
         self.push_timers()
+        self.deck_push("pomo", self.pomo_js())
         self._sysx = None
         st = getattr(self, "sp_state", None)
         if st:

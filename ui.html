@@ -2091,6 +2091,263 @@ body.notch.dock-top #isl{box-shadow:0 8px 22px rgba(0,0,0,.28),inset 0 -1px 0 rg
 .toast{background:radial-gradient(70% 150% at 0% 0%,color-mix(in srgb,var(--c) 17%,transparent),transparent 62%)}
 .toast .btn.pri{box-shadow:0 6px 18px -4px color-mix(in srgb,var(--c) 60%,transparent)}
 .mpart,.dm-art,.dm-a{box-shadow:0 12px 34px rgba(0,0,0,.55),0 0 42px -8px color-mix(in srgb,var(--glowc,#1ed760) 55%,transparent)}
+/* ====================================================================== r65: big timer, flip clock, focus view, the deck on the PC */
+#dk-music,#dk-tm{display:contents}
+.dk-tm{position:relative;overflow:hidden;padding:12px 14px 14px;flex:none;--fc:#fbbf24}
+.dk-tm.run{background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--fc) 14%,transparent),transparent 72%),rgba(255,255,255,.035);
+  border-color:color-mix(in srgb,var(--fc) 24%,rgba(255,255,255,.06))}
+.dk-tm .dk-h{padding:4px 4px 8px;gap:12px}
+.dk-tm .dk-h>span:last-child{text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:650;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tm-k{display:flex;align-items:center;gap:7px;color:var(--fc);flex:none}
+.tm-k i{font-style:normal;color:var(--fg);letter-spacing:0;text-transform:none;font-size:13px;font-weight:720;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tm-face{display:grid;place-items:center;padding:8px 0 14px}
+.tm-face[data-a]{cursor:pointer}
+.tm-face.pick{cursor:ns-resize}
+.dk-tm .flip{--fh:92px}
+.tm-bar,.foc-bar{height:5px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden;margin:0 4px 12px}
+.tm-bar b,.foc-bar b{display:block;height:100%;width:0;border-radius:inherit;background:var(--fc);box-shadow:0 0 14px var(--fc);transition:width .3s linear}
+.tm-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tm-row .sp{flex:1}
+.dk-tm .dk-btn,.foc .dk-btn{display:inline-flex;align-items:center;gap:7px;transition:transform .14s var(--spring),filter .2s,background .2s}
+.dk-tm .dk-btn:active,.foc .dk-btn:active{transform:scale(.94)}
+.dk-btn.tm-go{height:46px;padding:0 18px;border-radius:15px;font-size:14.5px}
+.dk-tm .dk-btn.pri,.foc .dk-btn.pri{background:var(--fc);color:#0a0b0f}
+.dk-tm.pick .dk-btn.pri{background:var(--tint,#a78bfa)}
+.dk-btn.arm{background:var(--bad)!important;color:#fff!important;animation:tmArm .9s ease-in-out infinite}
+@keyframes tmArm{50%{filter:brightness(1.25)}}
+.dk-btn.ghost{background:transparent;color:var(--mut)}
+.tm-pre{display:flex;gap:6px;margin:0 2px 12px;flex-wrap:wrap}
+.tm-pre .sp{flex:1}
+.tm-pre span{min-width:44px;height:34px;padding:0 10px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.06);font-weight:740;font-size:13.5px;
+  font-variant-numeric:tabular-nums;cursor:pointer;color:var(--mut);transition:background .2s,color .2s,transform .14s var(--spring)}
+.tm-pre span.on{background:var(--fc);color:#0a0b0f}
+.tm-pre span.adj{color:var(--fg)}
+.tm-pre span:active{transform:scale(.9)}
+.tm-study{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.06)}
+.tm-study>span:first-child{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:750;color:var(--mut);margin-right:4px}
+.tm-study .ch{height:32px;padding:0 13px 0 11px;border-radius:16px;display:inline-flex;align-items:center;gap:7px;background:color-mix(in srgb,var(--c) 14%,transparent);
+  color:color-mix(in srgb,var(--c) 78%,#fff);font-weight:720;font-size:13px;cursor:pointer;transition:transform .14s var(--spring),background .2s}
+.tm-study .ch::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c)}
+.tm-study .ch:active{transform:scale(.93)}
+.tm-lnk{color:var(--tint,#a78bfa);cursor:pointer}
+/* the flip clock: split-flap digits */
+.flip{--fh:96px;--k:1;display:flex;align-items:center;justify-content:center;gap:calc(var(--fh) * var(--k) * .07);direction:ltr;
+  font-family:var(--mono,"Geist Mono",Consolas,monospace);font-weight:600;font-variant-numeric:tabular-nums;-webkit-user-select:none;user-select:none}
+.flip.long{--k:.76}
+.fd{position:relative;flex:none;width:calc(var(--fh) * var(--k) * .68);height:calc(var(--fh) * var(--k));perspective:calc(var(--fh) * 4);
+  border-radius:calc(var(--fh) * var(--k) * .13);box-shadow:0 calc(var(--fh) * .06) calc(var(--fh) * .2) rgba(0,0,0,.5)}
+.fd>span{position:absolute;left:0;width:100%;height:50%;overflow:hidden;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.fd .fd-t,.fd .fd-ft{top:0;border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;background:linear-gradient(180deg,#252833,#1b1e26)}
+.fd .fd-b,.fd .fd-fb{bottom:0;border-radius:inherit;border-top-left-radius:0;border-top-right-radius:0;background:linear-gradient(180deg,#16181f,#111217)}
+.fd b{position:absolute;left:0;width:100%;height:200%;display:flex;align-items:center;justify-content:center;font-weight:inherit;
+  font-size:calc(var(--fh) * var(--k) * .8);line-height:1;color:#f4f5f9;letter-spacing:0}
+.fd .fd-t b,.fd .fd-ft b{top:0}
+.fd .fd-b b,.fd .fd-fb b{top:-100%}
+.fd .fd-ft{transform-origin:50% 100%;z-index:2}
+.fd .fd-fb{transform-origin:50% 0;z-index:2}
+.fd::after{content:"";position:absolute;left:0;right:0;top:50%;height:calc(var(--fh) * .012 + 1px);transform:translateY(-50%);background:rgba(0,0,0,.62);z-index:3}
+.fd::before{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 1px 0 rgba(255,255,255,.07);z-index:4;pointer-events:none}
+.fd.go .fd-ft{animation:ftDown .26s cubic-bezier(.55,0,.9,.45) both}
+.fd.go .fd-fb{animation:fbDown .32s .24s cubic-bezier(.2,.75,.35,1.18) both}
+@keyframes ftDown{from{transform:rotateX(0)}to{transform:rotateX(-90deg);filter:brightness(.5)}}
+@keyframes fbDown{from{transform:rotateX(90deg);filter:brightness(1.7)}to{transform:rotateX(0)}}
+.fc{display:flex;flex-direction:column;gap:calc(var(--fh) * var(--k) * .2);padding:0 calc(var(--fh) * .015)}
+.fc i{width:calc(var(--fh) * var(--k) * .095);height:calc(var(--fh) * var(--k) * .095);border-radius:50%;background:var(--fc,#fff);box-shadow:0 0 calc(var(--fh) * .12) var(--fc,#fff)}
+.dk-tm.run .fd b,.foc .fd b{text-shadow:0 0 calc(var(--fh) * .35) color-mix(in srgb,var(--fc) 30%,transparent)}
+.dk-tm.pick .fd b{color:#e9ebf1}
+.dk-tm.k-done .fd b,.foc.f-done .fd b{color:#4ade80}
+/* focus view: the song on the left, the flip clock beside it */
+#dk-foc:empty{display:none}
+.foc{position:fixed;inset:0;z-index:18;background:#06070a;overflow:hidden;display:flex;flex-direction:column;
+  padding:calc(env(safe-area-inset-top) + 18px) calc(env(safe-area-inset-right) + 26px) calc(env(safe-area-inset-bottom) + 22px) calc(env(safe-area-inset-left) + 26px)}
+.foc.enter{animation:focIn .6s var(--soft)}
+@keyframes focIn{from{opacity:0;transform:scale(1.025)}to{opacity:1;transform:none}}
+.foc .bgart{position:absolute;inset:-90px;background-size:cover;background-position:center;opacity:.62;filter:blur(70px) saturate(1.5) brightness(.42);animation:drift 40s ease-in-out infinite alternate}
+.foc .bgart.pb{opacity:.8;filter:brightness(.55) saturate(1.2)!important}
+.foc-shade{position:absolute;inset:0;background:radial-gradient(70% 70% at 72% 50%,color-mix(in srgb,var(--fc) 15%,transparent),transparent 72%),linear-gradient(180deg,rgba(6,7,10,.3),rgba(6,7,10,.72))}
+.foc>*{position:relative}
+.foc>.bgart,.foc>.foc-shade{position:absolute}
+.foc-top{display:flex;align-items:center;gap:12px;flex:none;height:46px}
+.foc-top .sp{flex:1}
+.foc-k{display:flex;align-items:center;gap:9px;height:40px;padding:0 17px 0 13px;border-radius:20px;background:color-mix(in srgb,var(--fc) 15%,rgba(255,255,255,.04));
+  color:var(--fc);font-weight:780;font-size:13px;letter-spacing:.12em;text-transform:uppercase;min-width:0}
+.foc-k i{font-style:normal;color:var(--fg);text-transform:none;letter-spacing:0;font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.foc-now{font-size:21px;font-weight:760;font-variant-numeric:tabular-nums;color:var(--mut);margin-right:4px}
+.foc-x{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:20px;background:rgba(255,255,255,.07);font-weight:720;font-size:14px;cursor:pointer;
+  color:var(--fg);transition:background .2s,transform .14s var(--spring)}
+.foc-x:active{transform:scale(.94)}
+.foc-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.3fr);gap:clamp(24px,4vw,72px);align-items:safe center;padding:10px clamp(0px,2.5vw,48px);overflow-y:auto;scrollbar-width:none}
+.foc-l{display:flex;flex-direction:column;gap:16px;min-width:0;width:100%;max-width:min(520px,46vh);justify-self:center}
+.foc-art{width:100%;aspect-ratio:1;border-radius:28px;background:#1a1d27 center/cover;box-shadow:0 30px 90px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.05);
+  display:grid;place-items:center;color:var(--dim);transition:transform .6s var(--soft),filter .6s}
+.foc:not(.playing) .foc-art{transform:scale(.93);filter:saturate(.6) brightness(.85)}
+.foc-meta{min-width:0}
+.foc-t{font-size:clamp(21px,2.2vw,30px);font-weight:790;letter-spacing:-.02em;line-height:1.15}
+.foc-a{font-size:15.5px;color:var(--mut);margin-top:4px}
+.foc-lyr{margin-top:0}
+.foc .lyr .la{font-size:20px;font-weight:760;line-height:1.25}
+.foc .lyr .lb{font-size:14px}
+.foc .dkm-ctl{padding:0}
+.foc .dkm-ctl>span{width:54px;height:54px}
+.foc .dkm-ctl>span.pp{width:74px;height:74px;border-radius:37px}
+.foc-vol{margin-top:2px;height:50px}
+.foc-r{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;min-width:0}
+.foc-r::before{content:"";position:absolute;left:50%;top:50%;width:min(80%,640px);aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--fc) 20%,transparent),transparent);filter:blur(24px);animation:focBreathe 9s ease-in-out infinite;pointer-events:none;z-index:-1}
+@keyframes focBreathe{50%{transform:translate(-50%,-50%) scale(1.14);opacity:.55}}
+.foc-r .flip{--fh:clamp(110px,min(18vw,32vh),300px)}
+.foc-bar{width:min(86%,760px);height:6px;margin:4px 0 0}
+.foc-note{font-size:16px;color:var(--mut);font-weight:640;font-variant-numeric:tabular-nums;text-align:center}
+.foc-acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.foc-acts .dk-btn{height:44px;padding:0 22px;border-radius:22px;font-size:14px}
+.foc.f-brk .foc-k i{color:#d1fae5}
+.foc-empty{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:30px 10px}
+.foc-empty .ic{width:86px;height:86px;border-radius:28px;display:grid;place-items:center;background:rgba(255,255,255,.05);color:var(--mut);margin-bottom:6px}
+.foc-empty b{font-size:20px;font-weight:760}
+/* portrait screens and narrow windows: the clock on top, the song under it */
+@media (max-height:860px){.foc-vol{display:none!important}}
+@media (orientation:portrait){
+  .foc-body{grid-template-columns:1fr;grid-template-rows:auto auto;align-content:safe center;gap:clamp(18px,4vh,40px);overflow-y:auto;scrollbar-width:none}
+  .foc-r{order:-1}
+  .foc-r .flip{--fh:clamp(78px,min(23vw,20vh),220px)}
+  .foc-l{max-width:min(560px,100%)}
+  .foc-art{width:min(100%,32vh);margin:0 auto}
+  .foc-meta{text-align:center}
+}
+@media (max-width:699px){
+  .foc{padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 14px)}
+  .foc-now{display:none}
+  .foc-x b{display:none}
+  .foc-k{padding:0 14px 0 11px}
+  .foc-art{width:min(100%,26vh);border-radius:22px}
+  .foc .dkm-ctl>span{width:50px;height:50px}.foc .dkm-ctl>span.pp{width:66px;height:66px}
+  .dk-tm .flip{--fh:78px}
+  .dkm-bt{top:14px;right:14px}
+  .dkm-top{padding-right:0;padding-top:44px}
+}
+@media (orientation:landscape) and (max-height:520px){
+  .foc-top{height:38px}
+  .foc-r .flip{--fh:clamp(60px,20vh,120px)}
+  .foc-l{gap:10px;max-width:min(420px,100%)}
+  .foc-art{width:min(100%,34vh)}
+  .foc-lyr,.foc-vol{display:none!important}
+}
+/* tablet standing up: the song and the timer side by side across the top */
+@media (orientation:portrait) and (min-width:700px){
+  #dk-b{flex-direction:row;overflow:hidden}
+  #dk-b .dmusic.dkm{flex:1.3 1 0;min-width:0}
+  #dk-b .dk-tm{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:center}
+  #dk-b .dk-tm .flip{--fh:70px}
+}
+/* the deck on the PC's spare screen (the dashboard window): mouse + keyboard */
+body.dkpc .dk-live{display:none}
+.dk-x{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.06);color:var(--mut);cursor:pointer;flex:none;
+  transition:background .2s,color .2s}
+.dk-keys{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mut);padding:2px 4px}
+.dk-keys kbd{font:700 11px var(--mono);color:var(--fg);background:rgba(255,255,255,.08);border-radius:6px;padding:2px 6px;margin-right:5px}
+@media (hover:hover){
+  body.deck .dk-btn:hover,body.deck .tm-pre span:hover,body.deck .tm-study .ch:hover,body.deck .foc-x:hover{filter:brightness(1.22)}
+  body.deck .dkt:hover{background:rgba(255,255,255,.08)}
+  body.deck .dkm-ctl>span:not(.pp):hover{background:rgba(255,255,255,.1)}
+  body.deck .dkm-ctl>span.pp:hover{transform:scale(1.05)}
+  body.deck .dsl:hover{background:rgba(255,255,255,.075)}
+  body.deck .dkm-bt>span:hover{background:rgba(0,0,0,.42)}
+  body.deck .dk-hints span:hover{color:var(--fg)}
+  body.deck .dk-x:hover{background:rgba(251,113,133,.16);color:var(--bad)}
+  body.deck .tm-face[data-a]:hover .fd{box-shadow:0 calc(var(--fh) * .06) calc(var(--fh) * .26) rgba(0,0,0,.55),0 0 0 1px color-mix(in srgb,var(--fc) 30%,transparent)}
+}
+/* ====================================================================== r65b: the PC dashboard fits its screen (dkFit scales it) */
+body.dkpc .deck{gap:12px;padding:14px 18px 16px}
+body.dkpc .dk-head{min-height:48px;gap:12px}
+body.dkpc .dk-clock b{font-size:48px}
+body.dkpc .dk-clock span{font-size:15px}
+body.dkpc .dk-date b{font-size:17px}
+body.dkpc .dk-date span{font-size:12.5px}
+body.dkpc .dk-chip{height:40px;font-size:14px;padding:0 13px}
+body.dkpc .dk-x{width:40px;height:40px}
+body.dkpc .dk-grid{gap:12px}
+body.dkpc .dk-col{gap:12px}
+body.dkpc .dk-card{border-radius:22px;padding:10px 12px}
+body.dkpc .dk-h{padding:2px 4px 9px}
+body.dkpc.dk-c4 .dk-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.22fr) minmax(0,.96fr) minmax(0,.96fr);grid-template-rows:minmax(0,1fr)}
+body.dkpc.dk-c3 .dk-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+body.dkpc.dk-c3 #dk-a{grid-column:1;grid-row:1/3}body.dkpc.dk-c3 #dk-b{grid-column:2;grid-row:1/3}
+body.dkpc.dk-c3 #dk-c{grid-column:3;grid-row:1}body.dkpc.dk-c3 #dk-d{grid-column:3;grid-row:2}
+body.dkpc.dk-c3 #dk-c{overflow:visible}
+body.dkpc.dk-c3 #dk-sys,body.dkpc.dk-c3 #dk-now,body.dkpc.dk-c3 .dk-keys{display:none}
+body.dkpc.dk-c2 .dk-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+body.dkpc.dk-c2 #dk-a{grid-column:1;grid-row:1/4}body.dkpc.dk-c2 #dk-b{grid-column:2;grid-row:1}
+body.dkpc.dk-c2 #dk-c{grid-column:2;grid-row:2;overflow:visible}body.dkpc.dk-c2 #dk-d{grid-column:2;grid-row:3}
+body.dkpc.dk-c2 #dk-b{overflow:visible}
+body.dkpc #dk-b{flex-direction:column}
+body.dkpc #dk-b .dmusic.dkm{flex:1 0 auto}
+body.dkpc #dk-b .dk-tm{flex:none;display:block}
+/* the song */
+body.dkpc .dmusic.dkm{min-height:280px;padding:18px;gap:11px;border-radius:26px}
+body.dkpc .dkm-top{gap:14px;padding-right:124px}
+body.dkpc .dkm-art{width:72px;height:72px;border-radius:16px}
+body.dkpc .dkm-bt{top:16px;right:16px;gap:5px}
+body.dkpc .dkm-bt>span,body.dkpc .dkm-bt .xb{width:36px;height:36px}
+body.dkpc .dkm-t{font-size:20px!important}
+body.dkpc .dkm-a{font-size:14px}
+body.dkpc .dmusic.dkm .lyr .la{font-size:23px}
+body.dkpc .dmusic.dkm .lyr .lb{font-size:14px}
+body.dkpc .dkm-ctl>span{width:48px;height:48px}
+body.dkpc .dkm-ctl>span.pp{width:64px;height:64px;border-radius:32px}
+/* the timer */
+body.dkpc .dk-tm{padding:10px 12px 12px}
+body.dkpc .dk-tm .flip{--fh:68px}
+body.dkpc .tm-face{padding:2px 0 10px}
+body.dkpc .tm-bar{margin:0 2px 10px}
+body.dkpc .tm-pre{margin:0 0 10px;gap:5px}
+body.dkpc .tm-pre span{height:30px;min-width:38px;font-size:13px;border-radius:10px}
+body.dkpc .dk-tm .dk-btn{height:34px;font-size:13px;padding:0 12px;border-radius:11px}
+body.dkpc .dk-tm .dk-btn.tm-go{height:36px;font-size:13.5px}
+body.dkpc .tm-study{margin-top:10px;padding-top:10px}
+body.dkpc .tm-study{gap:5px}
+body.dkpc .tm-study>span:first-child{display:none}
+body.dkpc .tm-study .ch{height:28px;font-size:12.5px;padding:0 11px 0 9px}
+/* volume */
+body.dkpc .dk-scn{gap:6px;padding:0 2px 9px}
+body.dkpc .dk-scn span{height:30px;padding:0 12px;font-size:12.5px}
+body.dkpc .dsl{height:44px;border-radius:15px;gap:10px;padding:0 14px 0 7px}
+body.dkpc .dsl+.dsl{margin-top:6px}
+body.dkpc .dsl-i{width:32px;height:32px;border-radius:10px}
+body.dkpc .dsl-i img{width:20px;height:20px;border-radius:5px}
+body.dkpc .dsl-n{font-size:14px}
+body.dkpc .dsl-p{font-size:13.5px}
+/* buttons */
+body.dkpc .dk-tiles{gap:8px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+body.dkpc #dk-a{gap:6px}
+body.dkpc #dk-a>.sec{padding-top:10px}
+body.dkpc .dkt{min-height:52px;flex-direction:row;align-items:center;justify-content:flex-start;gap:9px;padding:8px 10px;border-radius:16px}
+body.dkpc .dkt i{width:32px;height:32px;border-radius:10px;flex:none}
+body.dkpc .dkt>div{min-width:0}
+body.dkpc .dkt b{font-size:13px}
+body.dkpc .dkt small{font-size:11px}
+body.dkpc .dkt.add{justify-content:center}
+body.dkpc .dk-cap{display:none}
+/* now, apps, system, tools */
+body.dkpc .dk-now{padding:9px 12px;gap:11px}
+body.dkpc .deck .lnch{margin:0;gap:7px}
+body.dkpc .deck .lnch span{width:44px;height:44px;border-radius:13px}
+body.dkpc .deck .lnch img{width:26px;height:26px}
+body.dkpc .deck .lnch b{font-size:17px}
+body.dkpc .gauge{padding:9px;gap:9px;border-radius:14px}
+body.dkpc #dk-sys .sec{margin-top:0}
+body.dkpc .dk-in input{height:38px;font-size:14px;border-radius:12px}
+body.dkpc .dk-in .go{height:38px;width:50px;border-radius:12px}
+body.dkpc .dk-hints{margin-top:8px;gap:5px}
+body.dkpc .dk-hints span{height:27px;font-size:12px}
+.dk-pcrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 8px}
+.dk-pcrow span{height:32px;padding:0 11px;border-radius:11px;display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.06);font-weight:700;font-size:12.5px;cursor:pointer;
+  color:var(--fg);transition:background .2s,transform .14s var(--spring)}
+.dk-pcrow span:active{transform:scale(.94)}
+.dk-pcrow span.arm{background:color-mix(in srgb,var(--bad) 32%,transparent);color:#fff}
+.dk-pcrow span.on{background:color-mix(in srgb,var(--ok) 18%,transparent);color:color-mix(in srgb,var(--ok) 70%,#fff)}
+.dk-pct .dk-keys{padding:2px 2px 0;font-size:11.5px;gap:5px 12px}
+@media (hover:hover){body.deck .dk-pcrow span:hover{background:rgba(255,255,255,.11)}}
+@media (orientation:landscape) and (max-height:520px){body.dkpc #dk-a{display:flex}body.dkpc.dk-c4 #dk-sys{display:block}}
 </style>
 </head>
 <body class="dock-top" style="transition:translate .5s cubic-bezier(.22,1,.36,1)">
@@ -2125,13 +2382,15 @@ const DESKW = location.hash === "#desk";
 const DECK = location.hash === "#deck" || (/^https?:$/.test(location.protocol) && (location.pathname === "/" || location.pathname === "/deck"));
 const DECK_HTTP = DECK && /^https?:$/.test(location.protocol);
 const DASH = location.hash === "#dash" || DECK || DESKW;
+const DASHW = location.hash === "#dash";             // r65: the dashboard window on the PC's spare screen = the deck, with a mouse
+const DKUI = DECK || DASHW;
 const POPW = location.hash === "#player";          // r41: the music player popped out of the island into its own window
 const PWM = 14;                                    // its margin for the shadow
 const POP_SEND = new Set(["ready", "pw_perf", "pw_rzx", "pw_drag", "pw_resize", "pw_rz", "pw_pin", "pw_in", "pw_close", "media_toggle", "media_next", "media_prev", "media_seek",
   "media_shuffle", "media_repeat", "media_like", "media_src"]);
 const DASH_SEND = new Set(["ready", "toggle", "ex", "water", "launch", "dash_close", "media_toggle", "media_next", "media_prev",
   "media_seek", "media_shuffle", "media_repeat", "media_like", "media_src"]);
-if (DECK) for (const k of ["vol", "mute", "mic_toggle", "cmd", "deck_tiles", "copy_today", "timer_cancel", "note_act", "clips_get", "clip_set",
+if (DKUI) for (const k of ["vol", "mute", "mic_toggle", "cmd", "deck_tiles", "copy_today", "timer_cancel", "note_act", "clips_get", "clip_set",
                            "sp_search", "sp_play", "sp_queue", "deck_scenes", "sp_devices", "sp_transfer", "sp_lib", "sp_tracks", "sp_playctx", "sp_update"]) DASH_SEND.add(k);
 const DESK_SEND = new Set(["ready", "desk_size", "desk_hide", "desk_unpeek", "audio_dev", "desk_open", "desk_prefill", "cmd", "say", "water", "launch", "life_toggle",
   "media_toggle", "media_next", "media_prev"]);
@@ -3537,7 +3796,7 @@ function paneTodayFull() {
       <div class="wchips">${w.chips.map(c=>`<div class="${c<0&&w.ml<=0?"off":""}" data-a="water" data-v="${c}">${c<0?"−"+(-c):c>=1000&&c%1000===0?"+"+c/1000+"L":"+"+c}</div>`).join("")}</div></div>`;
   }
   const tk = v.items.filter(t=>!t.block), done = tk.filter(t=>t.done && !t.optional).length, req = tk.filter(t=>!t.optional).length;
-  if (!S.tdv) { try { S.tdv = localStorage.getItem("isl_tdv") || "detail"; } catch (e) { S.tdv = "detail"; } }
+  if (!S.tdv) { try { S.tdv = localStorage.getItem(DASHW ? "dk_tdv" : "isl_tdv") || (DASHW ? "compact" : "detail"); } catch (e) { S.tdv = DASHW ? "compact" : "detail"; } }
   const cmp = S.tdv === "compact";
   const tdv = `<span class="tdv"><span class="${!cmp ? "on" : ""}" data-a="tdv" data-v="detail" title="Detailed: everything about each item">${TDV_I.detail}</span><span class="${cmp ? "on" : ""}" data-a="tdv" data-v="compact" title="Compact: one line each, done ones folded">${TDV_I.compact}</span></span>`;
   h += `<div class="sec" style="align-items:center"><span>Timeline</span><span style="display:flex;align-items:center">${v.offset === 0 ? `<b class="lk" data-a="copy_today" title="Copy today's plan and numbers as text for a chat">copy for Claude</b>&nbsp;·&nbsp;` : ""}${done}/${req} done${tdv}</span></div>`;
@@ -4294,7 +4553,7 @@ function syncLyrics(force) {
   });
   lyrWords();
   syncMusic(force || moved);
-  if (DECK && S.dkFull) deckFullSync(force || moved);
+  if (DKUI && S.dkFull) deckFullSync(force || moved);
 }
 function lyrWords() {             // fill each syllable / word as it's sung (Spotify karaoke style)
   if (!lyrShown() || S.lyrIdx == null || S.lyrIdx < 0) return;
@@ -4828,7 +5087,7 @@ function dashMusic() {
     <div class="ctl">${xBtn("shuf", 16)}<span data-a="media_prev">${I.prev(19)}</span><span class="pp" data-a="media_toggle">${m.playing ? I.pause(20).replace('#f0f2f8','#0a0b0f') : I.play(20).replace('#f0f2f8','#0a0b0f')}</span><span data-a="media_next">${I.next(19)}</span>${xBtn("rep", 16)}</div></div>`;
 }
 function renderDash() {
-  if (DECK) return renderDeck();
+  if (DKUI) return renderDeck();
   if (DESKW) return renderDesk();
   if (!S.data) return;
   if (!$("dgrid")) {
@@ -5016,6 +5275,10 @@ window.island = {
   media(m) {
     if (m && m.art === 1) m.art = S.artKeep || null;   // 1 = same cover as last time (python skips resending it)
     S.artKeep = m ? m.art : null;
+    if (m && m.aicon && m.art) {                       // r65: no cover: the playing app's icon, dressed up as one
+      const raw = m.art; m.aiconRaw = raw;
+      m.art = aiconCover(raw, () => { if (S.media && S.media.aiconRaw === raw && AICO[raw]) { S.media.art = AICO[raw]; artColor(S.media.art); renderAll(); syncMediaPos(); } }) || null;
+    }
     const prev = S.media;
     S.media = m && m.title ? m : null;
     document.body.classList.toggle("playing-now", !!(S.media && S.media.playing));
@@ -5555,11 +5818,11 @@ window.addEventListener("mouseup", e => {
   if (sp && +sp.dataset.i !== from) send("launch_move", [from, +sp.dataset.i]);
 });
 function islUnscroll() {
-  if (DECK) return;
+  if (DKUI) return;
   const fix = el => { if (el && (el.scrollTop || el.scrollLeft)) { el.scrollTop = 0; el.scrollLeft = 0; } };
   fix($("isl")); document.querySelectorAll("#isl > .layer").forEach(fix); fix(document.scrollingElement);
 }
-document.addEventListener("scroll", e => { const t = e.target; if (!DECK && (t === document || (t && (t.id === "isl" || (t.classList && t.classList.contains("layer")))))) islUnscroll(); }, true);
+document.addEventListener("scroll", e => { const t = e.target; if (!DKUI && (t === document || (t && (t.id === "isl" || (t.classList && t.classList.contains("layer")))))) islUnscroll(); }, true);
 document.addEventListener("input", e => { if (e.target.id === "lpq") lpickRes(); });
 document.addEventListener("input", e => { if (e.target.id === "setq") { S.setQ = e.target.value; setSection("p-Settings", paneSettings()); } });
 document.addEventListener("keydown", e => {
@@ -5583,6 +5846,7 @@ isl.addEventListener("click", e => {
   if (name === "dw_clip") { a.classList.add("ok"); setTimeout(() => a.classList.remove("ok"), 1100); send("clip_pick", Number(v)); return; }
   if (name === "dw_set") { clearTimeout(S.hoverT); S.tab = "Settings"; send("tab", "Settings"); setMode("panel"); updateSoundWatch(); return; }
   if (name === "dw_panel") { clearTimeout(S.hoverT); if (v) { S.tab = v; send("tab", v); } setMode("panel"); updateSoundWatch(); return; }
+  if (name.startsWith("fc_") && fcClick(name, v, a)) return;
   if (name === "dk_tile") { if (Date.now() - (S.dkLong || 0) > 900) deckTile(Number(v), a); return; }
   if (name === "dk_add") { deckAddTile(); return; }
   if (name === "dk_full") { deckFullOpen(false); return; }
@@ -5677,7 +5941,7 @@ isl.addEventListener("click", e => {
   if (name === "swap_pick") { S.swapA = S.swapA === v ? null : v; renderPanel(false); return; }
   if (name === "swap_to") { const a0 = S.swapA; S.swapA = null; if (a0 && a0 !== v) send("swap", [a0, v]); renderPanel(false); return; }
   if (name === "move_reset") { S.swapA = null; send("move_reset"); return; }
-  if (name === "tdv") { S.tdv = v === "compact" ? "compact" : "detail"; try { localStorage.setItem("isl_tdv", S.tdv); } catch (e) {} renderPanel(false); return; }
+  if (name === "tdv") { S.tdv = v === "compact" ? "compact" : "detail"; try { localStorage.setItem(DASHW ? "dk_tdv" : "isl_tdv", S.tdv); } catch (e) {} renderPanel(false); return; }
   if (name === "tdfold") { S.tdFold = !S.tdFold; renderPanel(false); return; }
   if (name === "wod") { S.wodX = !S.wodX; renderPanel(false); return; }
   if (name === "say") { a.classList.add("on"); setTimeout(() => a.classList.remove("on"), 1500); send("say", v); return; }
@@ -5718,7 +5982,7 @@ isl.addEventListener("click", e => {
   if (name === "mute" && String(v).startsWith("bri:")) return;
   if (name === "mute") {
     const o = soundGet(v);
-    if (o) { o.mute = !o.mute; S.mhold = {key: v, mute: o.mute, until: Date.now() + 1200}; if (S.mode === "sound") renderSound(); if (S.mode === "panel") renderPanel(false); if (DECK) renderAll(); }
+    if (o) { o.mute = !o.mute; S.mhold = {key: v, mute: o.mute, until: Date.now() + 1200}; if (S.mode === "sound") renderSound(); if (S.mode === "panel") renderPanel(false); if (DKUI) renderAll(); }
     send("mute", [v, o ? o.mute : null]); return;
   }
   if (name === "expand") { S.exp = S.exp === v ? null : v; renderPanel(false); return; }
@@ -5741,7 +6005,7 @@ isl.addEventListener("click", e => {
   }
   send(name, v);
 });
-(function () { const b = $("bub"); if (!b || DECK) return;
+(function () { const b = $("bub"); if (!b || DKUI) return;
   b.addEventListener("click", e => {
     const a = e.target.closest("[data-a=tmr]"); if (!a) return;
     const v = a.dataset.v;
@@ -5792,7 +6056,7 @@ function deckHead() {
     ${P ? `<div class="dk-chip dk-pr"><span style="color:#5eead4;display:grid">${hico("moon", 17)}</span>${esc(P.n)}<span class="mut">${fmt((P.at - Date.now()) / 60000)}</span></div>` : ""}
     ${S.wx ? `<div class="dk-chip dk-wxc"><span style="font-size:19px">${S.wx.icon}</span>${Math.round(S.wx.t)}°</div>` : ""}
     ${ring(50, d.view.pct / 100, d.view.pct >= 100 ? "#4ade80" : "#a78bfa", 4.5, `<span style="font-size:12px">${d.view.pct}%</span>`)}
-    <span class="dk-live ${S.dkLive === false ? "off" : ""}" title="Connection to your PC"></span>`;
+    <span class="dk-live ${S.dkLive === false ? "off" : ""}" title="Connection to your PC"></span>${DASHW ? `<span class="dk-x" data-a="dash_close" title="Close the dashboard"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span>` : ""}`;
 }
 function deckMusic() {
   const m = S.media, c = S.glowc || "#1ed760";
@@ -5839,7 +6103,7 @@ function deckTiles() {
 }
 function deckApps() {
   if (!(S.launch || []).length) return "";
-  return `<div class="dk-card"><div class="dk-h"><span>Open on the PC</span><span>takes you out of a game</span></div>${launchRow()}</div>`;
+  return `<div class="dk-card"><div class="dk-h"><span>Open on the PC</span>${DASHW ? "" : "<span>takes you out of a game</span>"}</div>${launchRow()}</div>`;
 }
 function deckTabs() {
   const t = S.libOpen ? "music" : (S.dkTab || "deck");
@@ -5860,14 +6124,15 @@ function renderDeck() {
   if (!$("dk-grid")) {
     lastDash = {};
     $("L-dash").innerHTML = `<div class="deck"><header class="dk-head" id="dk-head"></header>
-      <main class="dk-grid" id="dk-grid"><section class="dk-col" id="dk-a"></section><section class="dk-col" id="dk-b"></section>
-        <section class="dk-col" id="dk-c"><div id="dk-now"></div><div id="dk-mix"></div><div id="dk-tiles"></div><div id="dk-apps"></div><div id="dk-sys"></div><div id="dk-tools" style="display:flex;flex-direction:column;gap:14px"></div></section></main>
-      <nav class="dk-tabs" id="dk-tabs"></nav></div><div id="dk-ov"></div><div id="dk-lib"></div><div id="dk-sheet"></div><div id="dk-notes"></div>`;
+      <main class="dk-grid" id="dk-grid"><section class="dk-col" id="dk-a"></section><section class="dk-col" id="dk-b"><div id="dk-music"></div><div id="dk-tm"></div></section>
+        ${DASHW ? `<section class="dk-col" id="dk-c"><div id="dk-mix"></div><div id="dk-tiles"></div><div id="dk-apps"></div></section><section class="dk-col" id="dk-d"><div id="dk-now"></div><div id="dk-sys"></div><div id="dk-tools" style="display:flex;flex-direction:column;gap:12px"></div></section>` : `<section class="dk-col" id="dk-c"><div id="dk-now"></div><div id="dk-mix"></div><div id="dk-tiles"></div><div id="dk-apps"></div><div id="dk-sys"></div><div id="dk-tools" style="display:flex;flex-direction:column;gap:14px"></div></section>`}</main>
+      <nav class="dk-tabs" id="dk-tabs"></nav></div><div id="dk-ov"></div><div id="dk-foc"></div><div id="dk-lib"></div><div id="dk-sheet"></div><div id="dk-notes"></div>`;
     if (S.libOpen) deckLibRender();
   }
   dashSet("dk-head", deckHead());
   dashSet("dk-a", paneToday());
-  dashSet("dk-b", deckMusic());
+  dashSet("dk-music", deckMusic());
+  dashSet("dk-tm", deckTimer());
   if (!S.dkDrag) dashSet("dk-mix", deckMix());           // never swap the slider out from under your finger
   dashSet("dk-tiles", deckTiles());
   dashSet("dk-apps", deckApps());
@@ -5876,8 +6141,8 @@ function renderDeck() {
   dashSet("dk-now", deckNow());
   dashSet("dk-tools", deckTools());
   document.body.classList.toggle("dk-game", !!S.game);
-  deckFull(); deckNotes(); deckLibMark();
-  syncMediaPos();
+  deckFull(); deckFocus(); deckNotes(); deckLibMark();
+  syncMediaPos(); fcTick(); dkFit();
 }
 function deckVol(key, v) {
   setVolLocal(key, v);
@@ -5907,6 +6172,7 @@ function deckAddTile() {
   S.dkTiles = T; renderAll(); send("deck_tiles", T);
 }
 async function deckAwake() {
+  if (DASHW) return;                      // r65: the PC's own screen: no keep-awake
   try {
     if ("wakeLock" in navigator) {
       if (!S.dkWake) { S.dkWake = await navigator.wakeLock.request("screen"); S.dkWake.addEventListener("release", () => { S.dkWake = null; }); }
@@ -6209,7 +6475,7 @@ function deckSceneSave() {
   const L = (S.dkScenes || DK_SCENES0).filter(x => x.n.toLowerCase() !== n.trim().toLowerCase()).concat([{n: n.trim().slice(0, 18), v}]);
   S.dkScenes = L; renderAll(); send("deck_scenes", L);
 }
-function deckIdleOn() { try { return localStorage.getItem("dkIdle") !== "off"; } catch (e) { return true; } }
+function deckIdleOn() { try { const v = localStorage.getItem("dkIdle"); return v ? v !== "off" : !DASHW; } catch (e) { return !DASHW; } }   // r65: off by default on the PC
 function musicKey() {                 // the mixer row of the app playing the song (Spotify, a browser ...)
   const s = S.sound, m = S.media; if (m && m.remote) return "spdev";
   if (!s || !s.ok || !m) return null;
@@ -6231,24 +6497,26 @@ function deckNow() {
       <div class="col" style="flex:1;min-width:0;gap:2px"><span class="k" style="color:${cur || pm ? col : "var(--dim)"}">${pm ? pm.phase : cur ? "now" : "next"}</span><span class="t">${esc(shortT(it.title))}</span></div>
       <span class="cd" style="color:${cur ? c : "var(--fg)"}">${pm ? fmt(pm.left) + " left" : cur ? fmt(cur.left) + " left" : "in " + fmt(it.until)}</span></div>`;
   }
-  if (T.length) h += `<div class="dk-tmrs" ${it ? "" : 'style="padding-top:12px"'}>${T.map(t => `<div class="dk-tmr ${S.dkArm === t.id ? "arm" : ""}">${hico("timer", 15)}<b class="tmr-t" data-end="${t.end || ""}" data-start="${t.sw ? t.start : ""}">${tmrText(t)}</b>${t.label ? `<i>${esc(t.label)}</i>` : ""}<span data-a="dk_tmr" data-v="${esc(t.id)}">${S.dkArm === t.id ? "✓" : "✕"}</span></div>`).join("")}</div>`;
+  if (T.length > 1) h += `<div class="dk-tmrs" ${it ? "" : 'style="padding-top:12px"'}>${T.map(t => `<div class="dk-tmr ${S.dkArm === t.id ? "arm" : ""}">${hico("timer", 15)}<b class="tmr-t" data-end="${t.end || ""}" data-start="${t.sw ? t.start : ""}">${tmrText(t)}</b>${t.label ? `<i>${esc(t.label)}</i>` : ""}<span data-a="dk_tmr" data-v="${esc(t.id)}">${S.dkArm === t.id ? "✓" : "✕"}</span></div>`).join("")}</div>`;
   return h ? `<div class="dk-card" style="padding:0">${h}</div>` : "";
 }
 function deckTools() {
+  if (DASHW) return deckToolsPC();       // r65b: one small card on the PC
   const idle = deckIdleOn(), wake = S.dkWake ? "on" : S.dkVid ? "on (keep-awake video)" : "turns on at your first tap";
   return `<div class="dk-card"><div class="dk-h"><span>Command</span><span>same as the PC's command bar</span></div>
       <div class="dk-in"><input id="dkcmd" placeholder="water 330 · timer 5 · open spotify …" enterkeyhint="send" autocomplete="off" autocapitalize="off" spellcheck="false" style="font-size:16px"><span class="go" data-a="dk_run">Go</span></div>
       <div class="dk-hints">${["water 250", "timer 25", "stopwatch", "v 30", "note ", "open "].map(x => `<span data-a="dk_hint" data-v="${esc(x)}">${esc(x.trim())}${x.endsWith(" ") ? "…" : ""}</span>`).join("")}</div></div>
-    <div class="dk-card" data-keep="dkclip"><div class="dk-h"><span>Clipboard</span><span>phone ⇄ PC</span></div>
+    ${DASHW ? "" : `<div class="dk-card" data-keep="dkclip"><div class="dk-h"><span>Clipboard</span><span>phone ⇄ PC</span></div>
       <div class="dk-in"><textarea id="dkclip" placeholder="Type or paste here, then send it to the PC" style="font-size:16px"></textarea><span class="go" data-a="dk_clipsend" style="height:64px">PC</span></div>
       <div class="dk-row"><div class="col"><span class="t">From the PC</span><span class="dk-sub">its last copies · tap one to copy it here</span></div><span class="dk-btn" data-a="dk_clipget">Show</span></div>
-      <div class="dk-clips" id="dkclips"></div></div>
+      <div class="dk-clips" id="dkclips"></div></div>`}
     <div class="dk-card"><div class="dk-h"><span>This PC</span><span>tap twice</span></div>
       <div class="dk-pw"><span class="${S.dkPw === "lock" ? "arm" : ""}" data-a="dk_pw" data-v="lock">${hico("lock", 18)}${S.dkPw === "lock" ? "Tap to lock" : "Lock"}</span>
         <span class="${S.dkPw === "screens off" ? "arm" : ""}" data-a="dk_pw" data-v="screens off">${hico("screen", 18)}${S.dkPw === "screens off" ? "Tap again" : "Screens off"}</span></div></div>
-    <div class="dk-card"><div class="dk-h"><span>This deck</span></div>
+    <div class="dk-card"><div class="dk-h"><span>${DASHW ? "This screen" : "This deck"}</span></div>
+      ${DASHW ? `<div class="dk-keys"><span><kbd>Space</kbd>play / pause</span><span><kbd>← →</kbd>song</span><span><kbd>F</kbd>focus view</span><span><kbd>Esc</kbd>back</span><span><kbd>wheel</kbd>on a slider: volume</span></div>` : ""}
       <div class="dk-row"><div class="col"><span class="t">Song screen when idle</span><span class="dk-sub">after 2 min untouched · a big clock when nothing plays</span></div><div class="sw ${idle ? "on" : ""}" data-a="dk_idle"><i></i></div></div>
-      <div class="dk-row"><div class="col"><span class="t">Keep the screen on</span><span class="dk-sub">${wake}</span></div></div>
+      ${DASHW ? "" : `<div class="dk-row"><div class="col"><span class="t">Keep the screen on</span><span class="dk-sub">${wake}</span></div></div>`}
       <div class="dk-row"><div class="col"><span class="t">Reload</span><span class="dk-sub">if anything looks stuck</span></div><span class="dk-btn" data-a="dk_reload">Reload</span></div></div>`;
 }
 function deckCopy(t) {
@@ -6323,7 +6591,7 @@ function deckAmb() {
   if (ov.dataset.h !== h) { ov.dataset.h = h; ov.innerHTML = h; }
 }
 function deckIdleTick() {
-  if (!S.data || !deckIdleOn() || S.dkFull || S.dkAmb || S.dkDrag) return;
+  if (!S.data || !deckIdleOn() || S.dkFull || S.dkAmb || S.dkDrag || S.fcView) return;
   if (document.activeElement && /input|textarea/i.test(document.activeElement.tagName)) return;
   if (Date.now() - (S.dkTouch || Date.now()) < 120e3) return;
   if (S.media && S.media.playing) deckFullOpen(true);
@@ -6341,8 +6609,9 @@ function deckNotes() {
 function deckNoteDrop(key) { S.dkNotes = (S.dkNotes || []).filter(n => n.key !== key); deckNotes(); }
 
 function deckInit() {
-  document.title = "Island Deck";
-  document.body.className = "dash deck";
+  document.title = DASHW ? "Island dashboard" : "Island Deck";
+  document.body.className = "dash deck" + (DASHW ? " dkpc" : "");
+  try { S.fcMin = Math.max(1, Math.min(180, +localStorage.getItem("fcMin") || 25)); S.fcHide = localStorage.getItem("fcHide") || null; } catch (e) {}
   if (DECK_HTTP) {
     const lk = (rel, href) => { const l = document.createElement("link"); l.rel = rel; l.href = href; document.head.appendChild(l); };
     lk("manifest", "/manifest.webmanifest" + location.search);
@@ -6401,15 +6670,284 @@ function deckInit() {
   document.addEventListener("pointerup", up); document.addEventListener("pointercancel", up);
   document.addEventListener("scroll", () => { clearTimeout(S.dkHoldT); S.dkHoldT = null; }, true);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { S.dkWake = null; deckAwake(); } });
+  document.addEventListener("keydown", fcKeys);                 // r65: space / arrows / F / Esc
+  document.addEventListener("wheel", fcWheel, {passive: false});  // r65: the wheel on a volume row or the timer
+  setInterval(fcTick, 250);
+  if (DASHW) { addEventListener("resize", () => dkFit(true)); try { document.fonts.ready.then(() => dkFit(true)); } catch (e) {} }
   deckConnect();
+}
+
+/* ====================================================================== r65: big timer + focus view (PC dashboard + phone deck) */
+// The big clock follows, in this order: the study focus session (50 + 10), a timer called "focus ...", any timer, a stopwatch.
+// A focus (session or focus timer) opens the focus view by itself: the song on the left, a flip clock beside it.
+HICO.target = '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/>';
+HICO.cup = '<path d="M5 8h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 9.5h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5c0 1-.8 1-.8 2M11.5 3.5c0 1-.8 1-.8 2"/>';
+HICO.expand = '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>';
+HICO.board = '<rect x="3.5" y="3.5" width="7" height="9" rx="2"/><rect x="13.5" y="3.5" width="7" height="5" rx="2"/><rect x="13.5" y="11.5" width="7" height="9" rx="2"/><rect x="3.5" y="15.5" width="7" height="5" rx="2"/>';
+HICO.sw = '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V10M10 2.5h4M18.5 6.5l1.5-1.5"/>';
+const FC_MIN = [5, 10, 15, 25, 50, 90];
+const fcPad = n => String(n).padStart(2, "0");
+function fcClock(sec) { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return h ? `${h}:${fcPad(m)}:${fcPad(s)}` : `${fcPad(m)}:${fcPad(s)}`; }
+function fcT12(ms) { const d = new Date(ms), h = d.getHours(); return `${h % 12 || 12}:${fcPad(d.getMinutes())} ${h < 12 ? "am" : "pm"}`; }
+function fcNow() {
+  const now = Date.now(), pm = pomoNow();
+  if (pm && S.pomo) {
+    const p = S.pomo, brk = pm.phase === "break", end = now + pm.left * 60e3, n = Math.max(0, Math.floor((now - p.t0) / 3600e3)) + 1;
+    return {kind: "pomo", id: "pomo:" + p.t0, focus: true, brk, kick: brk ? "Break" : "Focus", sub: brk ? "water · stretch · eyes off the screen" : p.name,
+      col: brk ? "#4ade80" : (p.guard ? "var(--bad)" : (CAT[p.cat] || "var(--tint,#a78bfa)")), left: pm.left * 60, frac: pm.frac, end,
+      note: `${brk ? "back to it" : "break"} at ${fcT12(end)} · round ${n}`};
+  }
+  const T = (S.timers || []).filter(t => !t.sw && t.end), sw = (S.timers || []).find(t => t.sw), by = (a, b) => a.end - b.end;
+  const ft = T.filter(t => /^focus\b/i.test(t.label || "")).sort(by)[0], t = ft || T.slice().sort(by)[0];
+  if (t) {
+    const left = Math.max(0, (t.end - now) / 1000), what = ft ? String(t.label).replace(/^focus\s*/i, "") : (t.label || "");
+    return {kind: "timer", id: t.id, focus: !!ft, kick: ft ? "Focus" : "Timer", sub: what, col: ft ? "var(--tint,#a78bfa)" : "#fbbf24", left,
+      frac: t.total ? Math.min(1, Math.max(0, 1 - left / t.total)) : 0, end: t.end,
+      note: `ends ${fcT12(t.end)}${T.length > 1 ? ` · ${T.length - 1} more timer${T.length > 2 ? "s" : ""}` : ""}`};
+  }
+  if (S.fcDone && now < S.fcDone.until) return {kind: "done", id: "done", focus: S.fcDone.focus, kick: "Done", sub: S.fcDone.sub, col: "#4ade80", left: 0, frac: 1, note: S.fcDone.focus ? "nice. take a real break" : "time's up"};
+  if (sw) return {kind: "sw", id: sw.id, focus: false, kick: "Stopwatch", sub: "", col: "#60a5fa", up: (now - sw.start) / 1000, frac: 0, note: `since ${fcT12(sw.start)}`};
+  return null;
+}
+/* ---- the flip clock: split-flap digits, each changed digit folds over (old top falls, new bottom lands) */
+// the island's own Motion setting decides (Windows "animation effects" off doesn't stop the island's animations either)
+const fcStill = () => { try { return !!(S.settings && S.settings.values && S.settings.values.motion === "off"); } catch (e) { return false; } };
+const FD = `<span class="fd"><span class="fd-t"><b></b></span><span class="fd-b"><b></b></span><span class="fd-ft"><b></b></span><span class="fd-fb"><b></b></span></span>`;
+function flipSet(root, str) {
+  const fmt = str.replace(/\d/g, "d");
+  if (root.dataset.f !== fmt) { root.dataset.f = fmt; root.classList.toggle("long", fmt.length > 5); root.innerHTML = [...fmt].map(c => c === "d" ? FD : `<span class="fc"><i></i><i></i></span>`).join(""); }
+  const D = root.querySelectorAll(".fd"), ds = str.replace(/\D/g, "");
+  for (let i = 0; i < D.length; i++) flipDigit(D[i], ds[i]);
+  if (root.getAttribute("aria-label") !== str) root.setAttribute("aria-label", str);
+}
+function flipDigit(el, d) {
+  const was = el.dataset.d; if (was === d) return;
+  const q = s => el.querySelector(s + ">b");
+  el.dataset.d = d; clearTimeout(el._t);
+  if (was == null || document.hidden || fcStill()) { q(".fd-t").textContent = q(".fd-b").textContent = q(".fd-ft").textContent = q(".fd-fb").textContent = d; el.classList.remove("go"); return; }
+  q(".fd-t").textContent = d; q(".fd-b").textContent = was; q(".fd-ft").textContent = was; q(".fd-fb").textContent = d;
+  el.classList.remove("go"); void el.offsetWidth; el.classList.add("go");
+  el._t = setTimeout(() => { q(".fd-b").textContent = q(".fd-ft").textContent = d; el.classList.remove("go"); }, 600);
+}
+/* ---- the timer card (middle column, under the song) */
+function fcArmed(k) { return S.fcArm === k && Date.now() < (S.fcArmUntil || 0); }
+function deckTimer() {
+  const f = S.fcPick ? null : fcNow(), mins = S.fcMin || 25;
+  if (f) {
+    const end = f.kind === "done" ? `<span class="dk-btn" data-a="fc_done_x">OK</span>`
+      : f.kind === "pomo" ? `<span class="dk-btn ${fcArmed("pomo") ? "arm" : ""}" data-a="fc_end" data-v="pomo">${fcArmed("pomo") ? "Tap again to end" : "End focus"}</span>`
+      : `<span class="dk-btn ${fcArmed(f.id) ? "arm" : ""}" data-a="fc_end" data-v="${esc(f.id)}">${fcArmed(f.id) ? "Tap again" : f.kind === "sw" ? "Stop" : "Cancel"}</span>`;
+    return `<div class="dk-card dk-tm run k-${f.kind}" style="--fc:${f.col}">
+      <div class="dk-h"><span class="tm-k">${hico(f.kind === "pomo" ? (f.brk ? "cup" : "target") : f.kind === "sw" ? "sw" : f.focus ? "target" : f.kind === "done" ? "ok" : "timer", 14)}${esc(f.kick)}${f.sub ? `<i>${esc(f.sub)}</i>` : ""}</span><span data-fcnote>${esc(f.note)}</span></div>
+      <div class="tm-face" ${f.focus && f.kind !== "done" ? `data-a="fc_open" title="Focus view · F"` : ""}><div class="flip" data-fc="live" role="timer"></div></div>
+      ${f.kind === "sw" || f.kind === "done" ? "" : `<div class="tm-bar"><b data-fcbar></b></div>`}
+      <div class="tm-row">${f.focus && f.kind !== "done" ? `<span class="dk-btn pri" data-a="fc_open">${hico("expand", 15)}Focus view</span>` : ""}${end}<div class="sp"></div>${f.kind === "done" ? "" : `<span class="dk-btn ghost" data-a="fc_pick" title="Start another one">${hico("timer", 15)}Another</span>`}</div></div>`;
+  }
+  const study = ((S.data && S.data.study && S.data.study.subjects) || []).filter(x => x && x.cat && x.name);
+  return `<div class="dk-card dk-tm pick">
+    <div class="dk-h"><span class="tm-k">${hico("timer", 14)}Timer</span><span>${S.fcPick ? `<span class="tm-lnk" data-a="fc_pick_x">back to the running one</span>` : "scroll or tap to set"}</span></div>
+    <div class="tm-face pick" data-fcwheel="1" title="Scroll to change the minutes"><div class="flip" data-fc="pick"></div></div>
+    <div class="tm-pre">${FC_MIN.map(m => `<span class="${m === mins ? "on" : ""}" data-a="fc_min" data-v="${m}">${m}</span>`).join("")}<i class="sp"></i><span class="adj" data-a="fc_adj" data-v="-5" title="5 minutes less">−5</span><span class="adj" data-a="fc_adj" data-v="5" title="5 minutes more">+5</span></div>
+    <div class="tm-row"><span class="dk-btn pri tm-go" data-a="fc_start" data-v="focus">${hico("target", 16)}Focus ${mins} min</span><span class="dk-btn" data-a="fc_start" data-v="timer">${hico("timer", 15)}Timer</span><span class="dk-btn" data-a="fc_start" data-v="sw">${hico("sw", 15)}Stopwatch</span></div>
+    ${study.length ? `<div class="tm-study"><span>Study</span>${study.map(x => `<span class="ch" data-a="fc_study" data-v="${esc(String(x.cat).toLowerCase())}" style="--c:${CAT[x.cat] || "#a78bfa"}" title="${esc(x.name)}: 50 min focus + 10 min break, with the game guard">${esc(x.name)}</span>`).join("")}</div>` : ""}</div>`;
+}
+/* ---- focus view: the player on the left, the flip clock on the right (fills the board) */
+function focPlayer(m) {
+  if (!m) return `<div class="foc-empty"><span class="ic">${hico("music", 30)}</span><b>Nothing playing</b><span class="mut">Put something on while you work</span>
+    <div class="row" style="gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px"><span class="dk-btn pri" data-a="dk_lib">Your library</span><span class="dk-btn" data-a="dk_srch">Search</span></div></div>`;
+  const art = m.art ? "background-image:var(--art)" : "", dur = m.dur || 0;
+  return `<div class="foc-art" style="${art}">${m.art ? "" : hico("music", 54)}</div>
+    <div class="foc-meta"><div class="foc-t ell" dir="auto">${esc(m.title)}</div><div class="foc-a ell">${esc(m.artist || "")}${m.app ? `<span class="mut"> · ${esc(m.remote ? m.dev || m.app : m.app)}</span>` : ""}</div></div>
+    <div class="lyr foc-lyr"><span class="la"></span><span class="lb"></span></div>
+    ${dur ? `<div class="dkm-seek foc-seek"><span class="mp-a"></span><div class="bar${m.seek !== false ? " sk" : ""}" ${m.seek !== false ? `data-seek="1"` : ""}><b class="mp-b" style="background:#fff"></b></div><span>${fmtS(dur)}</span></div>` : ""}
+    <div id="foc-ctl"></div>`;
+}
+function deckFocus() {
+  const ov = $("dk-foc"); if (!ov) return;
+  const f = fcNow(), on = !!(f && f.focus && S.fcView);
+  document.body.classList.toggle("dk-focus", on);
+  if (!on) { if (ov.firstChild) { ov.innerHTML = ""; ov.dataset.k = ""; } return; }
+  const m = S.media, art = m && m.art ? "background-image:var(--art)" : "";
+  const key = [f.kind, f.id, f.brk ? 1 : 0, f.kick, f.sub, f.col].join("~");
+  if (ov.dataset.k !== key || !$("foc")) {        // the shell: only when the session itself changes (a new song doesn't re-open it)
+    const fresh = !ov.firstChild; ov.dataset.k = key;
+    ov.innerHTML = `<div class="foc${fresh ? " enter" : ""}${f.brk ? " f-brk" : ""}${f.kind === "done" ? " f-done" : ""}" id="foc" style="--fc:${f.col}"><div class="bgart" id="foc-bg"></div><div class="foc-shade"></div>
+      <div class="foc-top"><span class="foc-k">${hico(f.brk ? "cup" : f.kind === "done" ? "ok" : "target", 17)}${esc(f.kick)}${f.sub ? `<i>${esc(f.sub)}</i>` : ""}</span><div class="sp"></div>
+        <span class="foc-now" data-fcclock></span><span class="foc-x" data-a="fc_board" title="Back to the board · Esc">${hico("board", 17)}<b>Board</b></span></div>
+      <div class="foc-body"><div class="foc-l" id="foc-l"></div>
+        <div class="foc-r"><div class="flip" data-fc="live" role="timer"></div>${f.kind === "done" ? "" : `<div class="foc-bar"><b data-fcbar></b></div>`}
+          <div class="foc-note" data-fcnote>${esc(f.note)}</div><div class="foc-acts" id="foc-acts"></div></div></div></div>`;
+  }
+  const fc = $("foc"), bg = $("foc-bg"), L = $("foc-l");
+  fc.style.setProperty("--glowc", S.glowc || "#1ed760");
+  fc.classList.toggle("playing", !!(m && m.playing));
+  const bc = "bgart" + pbC(art), bs = pbS(art);
+  if (bg.className !== bc) bg.className = bc;
+  if ((bg.getAttribute("style") || "") !== bs) bg.setAttribute("style", bs);
+  const pk = m ? [m.title, m.artist, m.app, m.dev, m.dur ? 1 : 0, m.seek !== false ? 1 : 0, m.art ? 1 : 0].join("|") : "-";
+  if (L.dataset.k !== pk) { L.dataset.k = pk; L.innerHTML = focPlayer(m); }
+  const set = (id, h) => { const el = $(id); if (el && el.dataset.h !== h) { if (id === "foc-ctl" && S.dkDrag) return; el.dataset.h = h; el.innerHTML = h; } };
+  if (m) {
+    const pp = m.playing ? I.pause(30).replace("#f0f2f8", "#0a0b0f") : I.play(30).replace("#f0f2f8", "#0a0b0f"), k = musicKey(), o = k && soundGet(k);
+    set("foc-ctl", `<div class="dkm-ctl foc-ctlrow">${xBtn("shuf", 21) || "<span></span>"}<span data-a="media_prev">${I.prev(27)}</span><span class="pp" data-a="media_toggle">${pp}</span><span data-a="media_next">${I.next(27)}</span>${xBtn("rep", 21) || "<span></span>"}</div>
+      ${o ? `<div class="dsl foc-vol ${o.mute ? "muted" : ""}" data-dvol="${esc(k)}"><i class="dsl-f" style="width:${(o.v * 100).toFixed(1)}%"></i><span class="dsl-i" data-a="mute" data-v="${esc(k)}">${spk(o.v, o.mute, 18, "currentColor")}</span><span class="dsl-n">${esc(o.name)}</span><span class="dsl-p">${o.mute ? "off" : Math.round(o.v * 100)}</span></div>` : ""}`);
+  }
+  set("foc-acts", f.kind === "done" ? `<span class="dk-btn pri" data-a="fc_done_x">Back to the board</span>`
+    : f.kind === "pomo" ? `<span class="dk-btn ${fcArmed("pomo") ? "arm" : ""}" data-a="fc_end" data-v="pomo">${fcArmed("pomo") ? "Tap again to end" : "End focus"}</span>`
+    : `<span class="dk-btn ${fcArmed(f.id) ? "arm" : ""}" data-a="fc_end" data-v="${esc(f.id)}">${fcArmed(f.id) ? "Tap again to stop" : "Stop"}</span>`);
+  syncMediaPos();
+}
+/* ---- every 250 ms: digits, bars, the small clocks; a new / ended focus opens / closes the view */
+function fcTick() {
+  const now = Date.now();
+  const f = fcNow(), key = f && f.focus && f.kind !== "done" ? f.id : null;
+  if (key !== S.fcKey) {
+    const prev = S.fcKey, pf = S.fcPrev;
+    S.fcKey = key;
+    if (key) { S.fcDone = null; if (S.fcHide !== key) S.fcView = true; }
+    else if (prev && pf && pf.kind === "timer" && pf.end - now < 2500 && !S.fcStopped) {   // a focus timer ran out: a calm "done" for a moment
+      S.fcDone = {until: now + 8000, focus: true, sub: pf.sub}; S.fcView = true;
+    } else if (!(S.fcDone && now < S.fcDone.until)) S.fcView = false;
+    S.fcStopped = false;
+    renderAll();
+  }
+  if (S.fcDone && now >= S.fcDone.until) { S.fcDone = null; S.fcView = false; renderAll(); }
+  S.fcPrev = f && f.kind !== "done" ? f : S.fcPrev;
+  const sig = f ? [f.kind, f.id, f.focus ? 1 : 0, f.brk ? 1 : 0].join(":") : "";
+  if (sig !== S.fcSig) { S.fcSig = sig; renderAll(); }
+  const live = f ? fcClock(f.kind === "sw" ? f.up : f.kind === "done" ? 0 : Math.ceil(f.left - .05)) : "00:00", pick = fcClock((S.fcMin || 25) * 60);
+  document.querySelectorAll(".flip[data-fc]").forEach(r => flipSet(r, r.dataset.fc === "pick" ? pick : live));
+  const w = f ? (f.frac * 100).toFixed(2) + "%" : "0%";
+  document.querySelectorAll("[data-fcbar]").forEach(b => { if (b.style.width !== w) b.style.width = w; });
+  document.querySelectorAll("[data-fctext]").forEach(el => { if (el.textContent !== live) el.textContent = live; });
+  if (f) document.querySelectorAll("[data-fcnote]").forEach(el => { if (el.textContent !== f.note) el.textContent = f.note; });
+  const d = new Date(now), ck = `${d.getHours() % 12 || 12}:${fcPad(d.getMinutes())}`;
+  document.querySelectorAll("[data-fcclock]").forEach(el => { if (el.textContent !== ck) el.textContent = ck; });
+}
+function fcClick(name, v, a) {
+  if (name === "fc_min") { S.fcMin = Number(v); fcSave("fcMin", S.fcMin); renderAll(); fcTick(); return true; }
+  if (name === "fc_adj") { S.fcMin = Math.max(1, Math.min(180, (S.fcMin || 25) + Number(v))); fcSave("fcMin", S.fcMin); renderAll(); fcTick(); return true; }
+  if (name === "fc_start") {
+    const m = S.fcMin || 25; S.fcPick = false; S.fcHide = null;
+    send("cmd", v === "focus" ? `timer ${m} focus` : v === "sw" ? "stopwatch" : `timer ${m}`); return true;
+  }
+  if (name === "fc_study") { S.fcPick = false; S.fcHide = null; send("cmd", "focus " + v); return true; }
+  if (name === "fc_open") { const f = fcNow(); if (f && f.focus) { S.fcView = true; S.fcHide = null; renderAll(); } return true; }
+  if (name === "fc_board") { S.fcView = false; if (S.fcDone) S.fcDone = null; else { S.fcHide = S.fcKey; fcSave("fcHide", S.fcHide); } renderAll(); return true; }
+  if (name === "fc_pick") { S.fcPick = true; renderAll(); return true; }
+  if (name === "fc_pick_x") { S.fcPick = false; renderAll(); return true; }
+  if (name === "fc_done_x") { S.fcDone = null; S.fcView = false; renderAll(); return true; }
+  if (name === "fc_end") {
+    if (fcArmed(v)) {
+      S.fcArm = null; S.fcStopped = true;
+      if (v === "pomo") send("cmd", "focus stop"); else send("timer_cancel", v);
+    } else { S.fcArm = v; S.fcArmUntil = Date.now() + 2600; setTimeout(() => renderAll(), 2700); }
+    renderAll(); return true;
+  }
+  return false;
+}
+function fcKeys(e) {                     // PC dashboard (and a deck with a keyboard): space, arrows, F, Esc
+  if (/^(input|textarea|select)$/i.test(e.target.tagName || "") || e.ctrlKey || e.altKey || e.metaKey) return;
+  const k = e.key;
+  if (k === " " || k === "MediaPlayPause") { e.preventDefault(); send("media_toggle"); return; }
+  if (k === "ArrowRight") { send("media_next"); return; }
+  if (k === "ArrowLeft") { send("media_prev"); return; }
+  if (k === "f" || k === "F") { const f = fcNow(); if (f && f.focus) { if (S.fcView) fcClick("fc_board"); else fcClick("fc_open"); } return; }
+  if (k === "Escape") {
+    if ($("dk-sheet") && $("dk-sheet").firstChild) { deckSearchClose(); return; }
+    if (S.libOpen) { deckLibClose(); return; }
+    if (S.dkFull) { deckFullClose(); return; }
+    if (S.fcView) fcClick("fc_board");
+  }
+}
+function fcWheel(e) {                    // mouse wheel: a volume row moves 2 % a notch, the timer face sets the minutes
+  const face = e.target.closest && e.target.closest("[data-fcwheel]");
+  if (face) { e.preventDefault(); fcClick("fc_adj", e.deltaY < 0 ? 1 : -1); return; }
+  const r = e.target.closest && e.target.closest(".dsl"); if (!r) return;
+  const o = soundGet(r.dataset.dvol); if (!o) return;
+  e.preventDefault();
+  if (o.mute && e.deltaY < 0) send("mute", r.dataset.dvol);
+  deckVol(r.dataset.dvol, Math.max(0, Math.min(1, Math.round((o.v + (e.deltaY < 0 ? .02 : -.02)) * 100) / 100)));
+  clearTimeout(S.fcWT); S.fcWT = setTimeout(() => { sendVol(r.dataset.dvol); lastDash["dk-mix"] = null; }, 120);
+}
+/* ---- r65b: the PC dashboard fits its screen, no scrolling: 4 / 3 / 2 columns by the screen's shape, then scaled to fit */
+function deckToolsPC() {
+  const idle = deckIdleOn();
+  return `<div class="dk-card dk-pct"><div class="dk-h"><span>Command</span></div>
+    <div class="dk-in"><input id="dkcmd" placeholder="water 330 · timer 5 · open spotify …" autocomplete="off" spellcheck="false"><span class="go" data-a="dk_run">Go</span></div>
+    <div class="dk-hints">${["water 250", "timer 25", "stopwatch", "v 30", "note ", "open "].map(x => `<span data-a="dk_hint" data-v="${esc(x)}">${esc(x.trim())}${x.endsWith(" ") ? "…" : ""}</span>`).join("")}</div>
+    <div class="dk-pcrow"><span class="${S.dkPw === "lock" ? "arm" : ""}" data-a="dk_pw" data-v="lock">${hico("lock", 15)}${S.dkPw === "lock" ? "Tap to lock" : "Lock"}</span>
+      <span class="${S.dkPw === "screens off" ? "arm" : ""}" data-a="dk_pw" data-v="screens off">${hico("screen", 15)}${S.dkPw === "screens off" ? "Tap again" : "Screens off"}</span>
+      <span class="${idle ? "on" : ""}" data-a="dk_idle" title="The song screen after 2 min untouched (a big clock when nothing plays)">${hico("moon", 15)}Idle screen ${idle ? "on" : "off"}</span>
+      <span data-a="dk_reload" title="Reload the dashboard">${hico("redo", 15)}Reload</span></div>
+    <div class="dk-keys"><span><kbd>Space</kbd>play</span><span><kbd>← →</kbd>song</span><span><kbd>F</kbd>focus view</span><span><kbd>Esc</kbd>back</span><span><kbd>wheel</kbd>volume</span></div></div>`;
+}
+function dkFit(force) {
+  if (!DASHW) return;
+  const dk = document.querySelector("#L-dash .deck"), g = $("dk-grid"); if (!dk || !g) return;
+  const W = innerWidth, H = innerHeight, b = document.body.classList;
+  const sig = W + "x" + H + "|" + Object.keys(lastDash).map(k => (lastDash[k] || "").length).join(",");
+  if (!force && sig === S.dkFitSig) return;
+  S.dkFitSig = sig;
+  if (W < 700) { dk.style.zoom = ""; for (const k of ["dk-c4", "dk-c3", "dk-c2"]) b.remove(k); return; }   // phone-sized: the deck's own phone layout
+  const a = W / H, mode = a >= 1.45 ? "dk-c4" : a >= .95 ? "dk-c3" : "dk-c2";
+  for (const k of ["dk-c4", "dk-c3", "dk-c2"]) b.toggle(k, k === mode);
+  const cols = [g, ...g.querySelectorAll(".dk-col")];
+  const over = () => Math.max(...cols.map(c => c.offsetParent === null ? 1 : c.scrollHeight / Math.max(1, c.clientHeight)));
+  const zw = Math.min(1.3, W / (mode === "dk-c4" ? 1480 : mode === "dk-c3" ? 1150 : 820));   // wide enough columns; bigger on a big screen
+  const old = parseFloat(dk.style.zoom) || 1, fits = z => { dk.style.zoom = z; return over() <= 1.004; };
+  let z = zw;
+  if (!fits(zw)) {                                     // the biggest scale where every column fits (6 steps of halving)
+    let lo = .66, hi = zw;
+    for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; }
+    z = lo;
+  }
+  dk.style.zoom = Math.abs(z - old) < .02 && old <= z ? old : z;   // no jitter from tiny changes
+}
+
+function fcSave(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, String(v)); } catch (e) {} }
+/* ---- r65: a song with no cover shows the playing app's own icon (Python sends it with aicon), dressed up as a cover */
+const AICO = {};
+function aiconCover(src, done) {
+  if (AICO[src] !== undefined) return AICO[src];
+  AICO[src] = null;
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const sc = document.createElement("canvas"); sc.width = sc.height = 24;
+      const sg = sc.getContext("2d"); sg.drawImage(img, 0, 0, 24, 24);
+      const p = sg.getImageData(0, 0, 24, 24).data; let r = 0, g = 0, b = 0, w = 0;
+      for (let i = 0; i < p.length; i += 4) {          // the icon's colour: opaque, saturated pixels count most
+        const mx = Math.max(p[i], p[i + 1], p[i + 2]), mn = Math.min(p[i], p[i + 1], p[i + 2]);
+        const k = (p[i + 3] / 255) * (.12 + (mx ? (mx - mn) / mx : 0)) * (mx > 40 ? 1 : .15);
+        r += p[i] * k; g += p[i + 1] * k; b += p[i + 2] * k; w += k;
+      }
+      const c = w ? [r / w, g / w, b / w] : [130, 140, 170];
+      const col = (f, o, a = 1) => `rgba(${c.map(v => Math.max(0, Math.min(255, Math.round(v * f + o)))).join(",")},${a})`;
+      const N = 360, cv = document.createElement("canvas"); cv.width = cv.height = N;
+      const x = cv.getContext("2d");
+      const bg = x.createLinearGradient(0, 0, N, N); bg.addColorStop(0, col(.6, 16)); bg.addColorStop(1, col(.14, 6));
+      x.fillStyle = bg; x.fillRect(0, 0, N, N);
+      const gl = x.createRadialGradient(N * .5, N * .45, 0, N * .5, N * .45, N * .5); gl.addColorStop(0, col(1, 30, .5)); gl.addColorStop(1, col(1, 0, 0));
+      x.fillStyle = gl; x.fillRect(0, 0, N, N);
+      const z = N * .42; x.shadowColor = "rgba(0,0,0,.5)"; x.shadowBlur = N * .09; x.shadowOffsetY = N * .035;
+      x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
+      x.drawImage(img, (N - z) / 2, (N - z) / 2 - N * .015, z, z);
+      AICO[src] = cv.toDataURL("image/jpeg", .9);
+    } catch (e) { AICO[src] = src; }
+    done();
+  };
+  img.onerror = () => { AICO[src] = ""; done(); };
+  img.src = src;
+  return null;
 }
 
 /* initial */
 if (DASH) {
-  if (DECK) deckInit();
+  if (DKUI) deckInit();
   else if (DESKW) deskInit();
   else { document.body.className = "dash"; setMode("dash"); setInterval(() => { lastDash.dhead = null; renderDash(); }, 15000); }
-  for (const k of ["sys", "sysx", "wx", "spstate", "timers", "lyrics", "media", "data", "settings", "privacy", "prayer"].concat(DECK ? ["sound", "priv", "life", "launch", "timers", "pomo"] : []).concat(DESKW ? ["life", "fit", "cards", "devbat", "screen", "launch", "study", "taps", "adev"] : [])) {   // every update redraws the board
+  for (const k of ["sys", "sysx", "wx", "spstate", "timers", "lyrics", "media", "data", "settings", "privacy", "prayer"].concat(DKUI ? ["sound", "priv", "life", "launch", "timers", "pomo"] : []).concat(DESKW ? ["life", "fit", "cards", "devbat", "screen", "launch", "study", "taps", "adev"] : [])) {   // every update redraws the board
     const f = window.island[k]; if (f) window.island[k] = function (...a) { const r = f.apply(this, a); renderAll(); return r; };
   }
 }
