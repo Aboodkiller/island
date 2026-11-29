@@ -2348,6 +2348,37 @@ body.dkpc .dk-hints span{height:27px;font-size:12px}
 .dk-pct .dk-keys{padding:2px 2px 0;font-size:11.5px;gap:5px 12px}
 @media (hover:hover){body.deck .dk-pcrow span:hover{background:rgba(255,255,255,.11)}}
 @media (orientation:landscape) and (max-height:520px){body.dkpc #dk-a{display:flex}body.dkpc.dk-c4 #dk-sys{display:block}}
+/* ====================================================================== r66: the small player's record + the pill's spinning cover */
+.mprec{position:relative;flex:none;--mps:88px;width:var(--mps);height:var(--mps);cursor:pointer;
+  transition:width .8s cubic-bezier(.3,1.18,.4,1) .55s}
+.mprec.out{width:calc(var(--mps) * 1.5);transition-delay:0s}
+body:not(.dock-top) .mprec{--mps:60px}
+.mprec .mpart{position:absolute;left:0;top:0;z-index:2;width:var(--mps);height:var(--mps);transition:transform .25s var(--spring),box-shadow .6s}
+.mprec:hover .mpart{transform:scale(1.04)}
+.mprec.out .mpart{box-shadow:10px 0 22px -4px rgba(0,0,0,.6),0 10px 28px rgba(0,0,0,.5)}
+.mprec .mpart::after{content:"";position:absolute;right:0;top:6%;bottom:6%;width:2px;border-radius:2px;background:linear-gradient(transparent,rgba(0,0,0,.55),transparent);opacity:0;transition:opacity .4s}
+.mprec.out .mpart::after{opacity:1}
+.mprd{position:absolute;z-index:1;left:calc(var(--mps) * .03);top:calc(var(--mps) * .03);width:calc(var(--mps) * .94);height:calc(var(--mps) * .94);
+  transition:transform .8s cubic-bezier(.3,1.18,.4,1) .55s}
+.mprec.out .mprd{transform:translateX(calc(var(--mps) * .5));transition-delay:.05s}
+.mpgl{position:absolute;left:-15%;top:-15%;width:130%;height:130%;pointer-events:none}
+/* no WebGL: the same record in CSS (the label turns with --ang) */
+.mprd.nogl{border-radius:50%;box-shadow:0 8px 20px rgba(0,0,0,.6);
+  background:radial-gradient(circle,transparent 0 37%,rgba(255,255,255,.06) 38% 40%,transparent 41% 96%,rgba(255,255,255,.1) 97%,#060607 99%),
+    conic-gradient(from 135deg,transparent 0 5%,rgba(255,255,255,.12) 9%,transparent 14% 50%,rgba(255,255,255,.1) 55%,transparent 61%),
+    repeating-radial-gradient(circle,#0b0b0e 0 1px,#19191e 1.4px,#0b0b0e 2px)}
+.mprd.nogl::before{content:"";position:absolute;left:31.5%;top:31.5%;width:37%;height:37%;border-radius:50%;background:var(--art,none) center/cover,#2a2d35;transform:rotate(var(--ang,0rad))}
+.mprd.nogl::after{content:"";position:absolute;left:50%;top:50%;width:6%;height:6%;margin:-3% 0 0 -3%;border-radius:50%;background:radial-gradient(circle at 40% 35%,#f4f4f6,#8b8f99)}
+/* the island pill: while a song plays its little cover turns into a spinning record */
+.mini-media .art,.art.mm,.live>.art{transition:border-radius .5s var(--soft),box-shadow .5s}
+.mini-media.playing .art,.playing>.art.mm,.live.playing>.art{position:relative;border-radius:50%!important;
+  background:repeating-radial-gradient(circle,#0b0b0e 0 1px,#1b1b20 1.5px,#0b0b0e 2px)!important;
+  box-shadow:0 0 0 1px rgba(255,255,255,.08),0 2px 8px rgba(0,0,0,.5),0 0 10px -2px color-mix(in srgb,var(--glowc,#1ed760) 70%,transparent)}
+.mini-media.playing .art::before,.playing>.art.mm::before,.live.playing>.art::before{content:"";position:absolute;inset:15%;border-radius:50%;background:var(--art,none) center/cover,#2a2d35;animation:vspin 1.8s linear infinite}
+.mini-media.playing .art::after,.playing>.art.mm::after,.live.playing>.art::after{content:"";position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-1.5px 0 0 -1.5px;border-radius:50%;background:#0b0b0e;box-shadow:0 0 0 .5px rgba(255,255,255,.35)}
+.pc-m.playing .art .eq{display:none}
+body.away .mini-media .art::before,body.away .art.mm::before,body.away .live>.art::before{animation-play-state:paused}
+.live.playing>.art::after{width:5px;height:5px;margin:-2.5px 0 0 -2.5px}
 </style>
 </head>
 <body class="dock-top" style="transition:translate .5s cubic-bezier(.22,1,.36,1)">
@@ -4733,13 +4764,13 @@ function renderMusic() {
 }
 function renderMPill() {
   const m = S.media, L = lyrShown(), side = S.dock !== "top";
-  const key = ["p", m.title, m.artist, m.playing, L ? S.lyr.key : "", m.art ? m.art.length : 0, side].join("|");
-  if (S.musicKey === key && $("L-music").firstElementChild) { glowSync(); syncX(); return; }
+  const key = ["p", m.title, m.artist, L ? S.lyr.key : "", m.art ? m.art.length : 0, side].join("|");
+  if (S.musicKey === key && $("L-music").firstElementChild) { glowSync(); syncX(); mpSync(); return; }
   S.musicKey = key;
   const art = m.art ? "background-image:var(--art)" : "", dur = m.dur || 0, c = S.glowc || "#1ed760";
   $("L-music").innerHTML = `<div class="mpill ${m.playing ? "playing" : ""}" style="--glowc:${c}">
     <div class="bgart${pbC(art)}" style="${pbS(art)}"></div><div class="mshade"></div>
-    <div class="art mpart" style="${art}" data-a="music_full" title="Bigger player"></div>
+    <div class="mprec ${m.playing && S.mpOutSong === m.title + "|" + (m.artist || "") ? "out" : ""}" data-a="music_full" title="Bigger player"><div class="mprd"></div><div class="art mpart" style="${art}"></div></div>
     <div class="mpmid">
       <div class="mpk"><span class="k" style="color:color-mix(in srgb,${c} 48%,#fff)">now playing</span><span class="mpt ell"><b>${esc(m.title)}</b>${m.artist ? ` — ${esc(m.artist)}` : ""}</span><div class="eq"><i></i><i></i><i></i><i></i></div></div>
       <div class="mpno"><span class="t ell">${esc(m.title)}</span><span class="ds ell">${esc(m.artist || "")}${appChip(m)}</span></div>
@@ -4751,7 +4782,7 @@ function renderMPill() {
       <div class="ctl"><span class="mxa">${xBtn("shuf", 14)}</span><span data-a="media_prev">${I.prev(15)}</span><span class="pp" data-a="media_toggle">${m.playing ? I.pause(16).replace('#f0f2f8','#0a0b0f') : I.play(16).replace('#f0f2f8','#0a0b0f')}</span><span data-a="media_next">${I.next(15)}</span><span class="mxb">${xBtn("rep", 14)}</span></div>
     </div>
   </div>`;
-  S.lyrIdx = null; syncMediaPos();
+  S.lyrIdx = null; syncMediaPos(); mpSync();
 }
 function syncX() {
   const box = $("L-music");
@@ -6940,6 +6971,166 @@ function aiconCover(src, done) {
   img.onerror = () => { AICO[src] = ""; done(); };
   img.src = src;
   return null;
+}
+
+/* ====================================================================== r66: the small player's record (on the GPU) */
+// The cover is the sleeve. While a song plays the record slides out of it and turns at 33 1/3 rpm, drawn with WebGL:
+// grooves, the two sheen wedges of the light that stay put while it turns, dust that turns with it, the cover as the
+// label, a halo in the cover's colour that pumps with the music. Pause = it spins down and slides back in.
+// No WebGL -> the same record in plain CSS.
+const MPV = {ang: 0, om: 0, lvs: 0, raf: 0, last: 0, gl: null, cv: null, tex: null, src: null, has: 0, bad: false};
+const MPV_VS = "attribute vec2 p; varying vec2 v; void main() { v = p; gl_Position = vec4(p, 0.0, 1.0); }";
+const MPV_FS = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v;
+uniform vec2 R; uniform float ang, lv, has, out1; uniform vec3 tint; uniform sampler2D tex;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void main() {
+  const float K = 1.3;                          // the canvas is 1.3x the record: room for the halo + shadow
+  vec2 p = v * K;
+  float r = length(p), px = 2.0 * K / R.x;      // one pixel, in record radii
+  float a = atan(p.y, p.x);
+  float la = 2.25;                              // the light comes from the upper left
+  // outside the record: a soft shadow under it + a halo in the cover's colour (pumps with the music)
+  float sh = exp(-max(length(p - vec2(0.05, -0.09)) - 0.96, 0.0) * 11.0) * 0.6;
+  float hal = exp(-max(r - 1.0, 0.0) * 7.5) * (0.12 + lv * 0.62) * out1;
+  float disc = 1.0 - smoothstep(1.0 - px * 1.5, 1.0, r);
+  vec4 outside = vec4(tint * hal, max(hal, sh));
+  if (disc <= 0.0) { gl_FragColor = outside; return; }
+  float c = cos(ang), s = sin(ang);
+  vec2 q = vec2(c * p.x - s * p.y, s * p.x + c * p.y);   // turns with the record (clockwise on screen)
+  const float LR = 0.37;
+  float rv = smoothstep(LR + 0.015, LR + 0.05, r);       // 1 on the vinyl, 0 on the label
+  float gpx = R.x * 0.5 / K;                              // pixels per record radius
+  float g = 0.5 + 0.5 * sin(r * gpx * 2.0 + sin(r * 37.0) * 1.6);
+  float gaps = smoothstep(0.0, 0.006, abs(fract(r * 5.2 + 0.37) - 0.5) - 0.488);
+  vec3 col = vec3(0.026, 0.026, 0.032) + g * 0.018 * gaps;
+  // the sheen: two wedges opposite each other where the grooves face the light
+  float w = cos(2.0 * (a - la));
+  float sharp = pow(max(w, 0.0), 22.0), soft = pow(max(w, 0.0), 3.0);
+  vec3 rainbow = 0.5 + 0.5 * cos(6.2832 * (r * 2.2 + vec3(0.0, 0.33, 0.67)));
+  float fall = rv * (1.0 - 0.5 * smoothstep(0.9, 1.0, r));
+  float bright = 0.8 + lv * 1.1;
+  col += (mix(vec3(1.0), tint, 0.3) * sharp * (0.38 + 0.55 * g) + (tint * 0.55 + rainbow * 0.3) * soft * 0.1) * fall * bright;
+  // dust and faint scratches turn with it (that's how you see it spin)
+  float d = hash(floor(q * gpx * 0.5));
+  col += step(0.9972, d) * 0.34 * rv * (0.6 + 0.4 * sharp);
+  float sc = abs(sin(atan(q.y, q.x) * 3.0 + r * 9.0));
+  col += smoothstep(0.9965, 1.0, sc) * 0.06 * rv;
+  // the rim
+  col += smoothstep(0.95, 0.975, r) * (1.0 - smoothstep(0.975, 1.0, r)) * 0.13;
+  // the label = the cover
+  if (r < LR + px * 2.0) {
+    vec2 uv = q / LR * 0.5 + 0.5; uv.y = 1.0 - uv.y;
+    vec3 lab = has > 0.5 ? texture2D(tex, uv).rgb : mix(vec3(0.13, 0.14, 0.18), tint * 0.5, 0.5);
+    lab *= 0.9 + 0.12 * max(0.0, cos(a - la));
+    lab = mix(lab, lab * 0.55, smoothstep(LR - 0.05, LR, r) * 0.6);
+    col = mix(col, lab, 1.0 - smoothstep(LR - px, LR + px, r));
+  }
+  float ring = smoothstep(LR + 0.002, LR + 0.012, r) * (1.0 - smoothstep(LR + 0.03, LR + 0.05, r));
+  col += ring * 0.07;
+  // the spindle
+  float hole = 1.0 - smoothstep(0.034, 0.034 + px * 1.5, r);
+  col = mix(col, mix(vec3(0.5, 0.52, 0.58), vec3(0.97), 0.5 + 0.5 * cos(a - la)), hole);
+  gl_FragColor = vec4(col * disc, disc) + outside * (1.0 - disc);
+}`;
+function mpvGL() {
+  if (MPV.gl || MPV.bad) return MPV.gl;
+  try {
+    const cv = document.createElement("canvas"); cv.className = "mpgl";
+    const gl = cv.getContext("webgl", {alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: "high-performance"});
+    if (!gl) throw new Error("no context");
+    const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, MPV_VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, MPV_FS)); gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+    gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    MPV.u = {}; for (const n of ["R", "ang", "lv", "has", "out1", "tint", "tex"]) MPV.u[n] = gl.getUniformLocation(pr, n);
+    MPV.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, MPV.tex);
+    for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
+    gl.uniform1i(MPV.u.tex, 0);
+    cv.addEventListener("webglcontextlost", e => { e.preventDefault(); MPV.gl = null; MPV.bad = true; send("ui_log", "vinyl: GPU context lost, CSS record"); mpvMount(); });
+    MPV.gl = gl; MPV.cv = cv;
+    send("ui_log", "vinyl: small player's record on the GPU (WebGL)");
+  } catch (e) { MPV.bad = true; MPV.gl = null; send("ui_log", "vinyl: no WebGL (" + (e && e.message || e) + "), CSS record"); }
+  return MPV.gl;
+}
+function mpvTint() {
+  const c = String(S.glowc || "#1ed760"); let m;
+  if ((m = c.match(/^#([0-9a-f]{6})$/i))) return [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16) / 255);
+  if ((m = c.match(/(\d+)[ ,]+(\d+)[ ,]+(\d+)/))) return [m[1], m[2], m[3]].map(x => Math.min(255, +x) / 255);
+  return [.12, .84, .38];
+}
+function mpvArt(src) {                    // the cover -> the label's texture (square, 256 px)
+  if (!MPV.gl || src === MPV.src) return;
+  MPV.src = src; MPV.has = 0;
+  if (!src) return;
+  const img = new Image();
+  if (!/^data:/.test(src)) img.crossOrigin = "anonymous";
+  img.onload = () => {
+    if (MPV.src !== src || !MPV.gl) return;
+    try {
+      const c = document.createElement("canvas"); c.width = c.height = 256;
+      const s = Math.min(img.naturalWidth, img.naturalHeight) || 1;
+      c.getContext("2d").drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, 256, 256);
+      const gl = MPV.gl; gl.bindTexture(gl.TEXTURE_2D, MPV.tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+      MPV.has = 1; mpvDraw(); mpvKick();
+    } catch (e) { MPV.has = 0; }
+  };
+  img.src = src;
+}
+function mpvDraw() {
+  const gl = MPV.gl, cv = MPV.cv; if (!gl || !cv || !cv.isConnected) return;
+  const px = Math.max(16, Math.round(cv.clientWidth * (devicePixelRatio || 1)));
+  if (cv.width !== px) cv.width = cv.height = px;
+  gl.viewport(0, 0, px, px);
+  const t = mpvTint(), rec = cv.closest(".mprec");
+  gl.uniform2f(MPV.u.R, px, px); gl.uniform1f(MPV.u.ang, MPV.ang); gl.uniform1f(MPV.u.lv, MPV.lvs);
+  gl.uniform1f(MPV.u.has, MPV.has); gl.uniform1f(MPV.u.out1, rec && rec.classList.contains("out") ? 1 : 0);
+  gl.uniform3f(MPV.u.tint, t[0], t[1], t[2]);
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+function mpvMount() {                     // the one canvas moves into the player each time the player is rebuilt
+  const host = document.querySelector("#L-music .mprd"); if (!host) return;
+  if (mpvGL()) {
+    host.classList.remove("nogl");
+    if (MPV.cv.parentNode !== host) { host.appendChild(MPV.cv); mpvDraw(); }
+  } else host.classList.add("nogl");
+}
+function mpvFrame(now) {
+  MPV.raf = 0;
+  const host = document.querySelector("#L-music .mprd");
+  if (!host || document.hidden || S.mode !== "music" || document.body.classList.contains("away")) { MPV.last = 0; return; }
+  const dt = MPV.last ? Math.min(.1, (now - MPV.last) / 1000) : 0; MPV.last = now;
+  const m = S.media, play = !!(m && m.playing);
+  MPV.om += ((play ? Math.PI * 2 / 1.8 : 0) - MPV.om) * (1 - Math.exp(-dt / (play ? .45 : .7)));   // a turntable's spin up / down
+  if (!play && MPV.om < .03) MPV.om = 0;
+  MPV.ang = (MPV.ang + MPV.om * dt) % (Math.PI * 2);
+  const lvNow = play && Date.now() - (S.lvlAt || 0) < 500 ? Math.min(1, (S.lv || 0) * 1.4) : 0;
+  MPV.lvs += (lvNow - MPV.lvs) * (1 - Math.exp(-dt / (lvNow > MPV.lvs ? .05 : .18)));
+  if (MPV.gl) mpvDraw(); else host.style.setProperty("--ang", MPV.ang.toFixed(4) + "rad");
+  if (play || MPV.om > 0 || MPV.lvs > .005) MPV.raf = requestAnimationFrame(mpvFrame);
+}
+function mpvKick() { if (!MPV.raf) { MPV.last = 0; MPV.raf = requestAnimationFrame(mpvFrame); } }
+function mpSync() {                       // play / pause without rebuilding the small player
+  const mp = document.querySelector("#L-music .mpill"), m = S.media; if (!mp || !m) return;
+  const play = !!m.playing, sk = m.title + "|" + (m.artist || "");
+  mp.classList.toggle("playing", play);
+  const pp = mp.querySelector(".mpr .pp");
+  if (pp && pp.dataset.p !== String(play)) { pp.dataset.p = String(play); pp.innerHTML = play ? I.pause(16).replace("#f0f2f8", "#0a0b0f") : I.play(16).replace("#f0f2f8", "#0a0b0f"); }
+  const rec = mp.querySelector(".mprec");
+  if (rec && rec.classList.contains("out") !== play) { void rec.offsetWidth; rec.classList.toggle("out", play); }
+  S.mpOutSong = play ? sk : null;
+  mpvMount(); mpvArt(m.art || null); mpvKick();
 }
 
 /* initial */
