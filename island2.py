@@ -1479,7 +1479,12 @@ class DashWin(QWidget):
         self.page.loadFinished.connect(self.on_loaded)
         url = QUrl.fromLocalFile(os.path.join(HERE, "ui.html"))
         url.setFragment("dash")
+        self.zoom = self.host.dash_zoom()                # r68: the size you set with Ctrl + mouse wheel, kept
+        self.view.setZoomFactor(self.zoom)
         self.view.load(url)
+        self.zt = QTimer(self)
+        self.zt.timeout.connect(self.zoom_watch)
+        self.zt.start(1500)
         self.scr = scr
         self.create()                         # put the window on that screen first (its own scaling), then size it
         if self.windowHandle() is not None:
@@ -1491,8 +1496,21 @@ class DashWin(QWidget):
         QTimer.singleShot(450, self.refit)
         QTimer.singleShot(2500, self.report)
 
+    def zoom_watch(self):
+        try:
+            z = round(self.view.zoomFactor(), 2)
+        except RuntimeError:
+            return
+        if abs(z - self.zoom) >= .01:
+            self.zoom = z
+            self.host.state["dash_zoom"] = z
+            self.host.save_state()
+            print(f"dashboard: zoom {round(z * 100)}% (kept)")
+
     def on_loaded(self, ok):
         # same as the island itself: without this the board stayed an empty dark screen on Windows
+        if abs(self.view.zoomFactor() - self.zoom) >= .01:
+            self.view.setZoomFactor(self.zoom)           # r68: a reload can reset it
         self.page.runJavaScript(bridge_js(), lambda r: print("dashboard: bridge connect ->", r))
         QTimer.singleShot(5000, self.check)
 
@@ -2554,6 +2572,13 @@ class Host(QWidget):
         if other is None:
             return self.hud("info", "The dashboard needs a second screen", ms=1800)
         self.set_dash(other)
+
+    def dash_zoom(self):
+        """r68: the dashboard's zoom (Ctrl + mouse wheel on it), kept in the state file."""
+        z = self.state.get("dash_zoom")
+        if not isinstance(z, (int, float)):
+            z = 1.0
+        return max(.5, min(3.0, float(z)))
 
     def on_dash_action(self, name, arg):
         d = getattr(self, "dash", None)
@@ -5119,9 +5144,94 @@ class Host(QWidget):
         self.js("cmd", prefill)
 
     # ---------------------------------------------------------- round 4: study tools
+    # r68: a focus session runs phase by phase (ph / ph_end / n): it can pause, skip a phase, get +5 min, and has
+    # Pomodoro breaks (short ones, a long one every few rounds). Sessions you start ("focus 25", "focus physics") are
+    # like that from the start; a plan block's session (50 + 10 from the block's start) turns into one the first time
+    # you pause / skip / extend it. Kept in the state file, so a restart doesn't lose it.
+    @staticmethod
+    def pomo_lengths(focus_min):
+        """(focus s, break s, long break s, rounds before the long one) for a focus length."""
+        f = max(5, min(180, int(focus_min)))
+        if f <= 30:
+            return f * 60, 5 * 60, 15 * 60, 4
+        if f <= 60:
+            return f * 60, 10 * 60, 20 * 60, 3
+        return f * 60, 20 * 60, 30 * 60, 2
+
+    def pomo_new(self, cat, name, focus_min, key=None, free=True, end=None):
+        F, B, LB, every = self.pomo_lengths(focus_min)
+        now = time.time()
+        return dict(key=key or f"free-{int(now)}", cat=cat, name=name, t0=now, end=end or now + 8 * 3600, free=free,
+                    F=F, B=B, LB=LB, every=every, ph="focus", ph_end=now + F, n=0, paused=None, left=None, done=0)
+
+    def pomo_live(self, now):
+        """A plan block's 50 + 10 session as a phase-by-phase one (from where it is right now)."""
+        p = self.pomo
+        if "ph" in p:
+            return p
+        phase, pend, n = self.pomo_phase_at(now)
+        p.update(F=island_study.FOCUS_S, B=island_study.BREAK_S, LB=island_study.BREAK_S, every=99,
+                 ph=phase, ph_end=pend, n=n, paused=None, left=None, done=0)
+        return p
+
+    def pomo_save(self):
+        p = self.pomo
+        if p and "ph" in p:
+            self.state["pomo_live"] = dict(p)
+        else:
+            self.state.pop("pomo_live", None)
+        self.save_state()
+
+    def pomo_next(self, now):
+        """The phase that just ended -> the next one (focus -> short / long break -> focus)."""
+        p = self.pomo
+        if p["ph"] == "focus":
+            longb = (p["n"] + 1) % max(1, p.get("every", 4)) == 0
+            p["ph"], p["blen"] = "break", (p["LB"] if longb else p["B"])
+            p["ph_end"] = now + p["blen"]
+        else:
+            p["ph"], p["n"], p["blen"] = "focus", p["n"] + 1, None
+            p["ph_end"] = now + p["F"]
+        if not p.get("free"):
+            p["ph_end"] = min(p["ph_end"], p["end"])
+
+    def pomo_ctl(self, what, mins=5):
+        """focus pause / resume / skip / +N."""
+        if not self.pomo:
+            return self.hud("info", "No focus running", r="focus 25 · focus 50 · focus physics", ms=2200)
+        now = time.time()
+        p = self.pomo_live(now)
+        if what in ("pause", "resume", "toggle"):
+            if p.get("paused") and what != "pause":
+                p["ph_end"] = now + max(1, p.get("left") or 0)
+                p["paused"], p["left"] = None, None
+                self.hud("timer", "Focus resumed" if p["ph"] == "focus" else "Break resumed", r=p["name"], ms=1300)
+            elif not p.get("paused") and what != "resume":
+                p["left"], p["paused"] = max(0, p["ph_end"] - now), now
+                self.hud("timer", "Paused", r=f"{p['name']} · {int(p['left'] // 60)}:{int(p['left'] % 60):02d} left", ms=1600)
+        elif what == "skip":
+            was = p["ph"]
+            self.pomo_next(now)
+            if p.get("paused"):
+                p["left"], p["paused"] = p["ph_end"] - now, now
+            self.hud("timer", "Break now" if was == "focus" else f"Back to {p['name']}",
+                     r=f"{int((p['ph_end'] - now) // 60)} min", ms=1800)
+        elif what == "add":
+            if p.get("paused"):
+                p["left"] = (p.get("left") or 0) + mins * 60
+            else:
+                p["ph_end"] += mins * 60
+            self.hud("timer", f"+{mins} min", r="focus" if p["ph"] == "focus" else "break", ms=1200)
+        self.pomo_phase = p["ph"]
+        self.pomo_save()
+        self.js("pomo", self.pomo_js())
+        return True
+
     def pomo_phase_at(self, t):
         """(phase, phase_end_epoch, cycle) for the running focus session: 50 min focus, 10 min break, repeat."""
         p = self.pomo
+        if "ph" in p:                                      # r68: phase by phase
+            return p["ph"], (t + (p.get("left") or 0)) if p.get("paused") else p["ph_end"], p.get("n", 0)
         e = t - p["t0"]
         if e < 0:
             return "focus", min(p["t0"] + island_study.FOCUS_S, p["end"]), 0
@@ -5134,8 +5244,14 @@ class Host(QWidget):
         p = self.pomo
         if not p:
             return None
-        return dict(cat=p["cat"], name=p["name"], t0=int(p["t0"] * 1000), end=int(p["end"] * 1000),
-                    free=p.get("free", False), guard=self.guard_game)
+        out = dict(cat=p["cat"], name=p["name"], t0=int(p["t0"] * 1000), end=int(p["end"] * 1000),
+                   free=p.get("free", False), guard=self.guard_game)
+        if "ph" in p:                                      # r68
+            blen = p.get("blen") or p["B"]
+            out.update(ph=p["ph"], ph_end=int(p["ph_end"] * 1000), n=p.get("n", 0), F=p["F"], B=p["B"], LB=p["LB"],
+                       every=p.get("every", 4), len=p["F"] if p["ph"] == "focus" else blen,
+                       paused=bool(p.get("paused")), left=round(p.get("left") or 0, 1), done=int(p.get("done", 0)))
+        return out
 
     def study_block(self, now):
         """The study block running right now from the plan: (key, cat, start, end, title) or None."""
@@ -5152,6 +5268,13 @@ class Host(QWidget):
         """Every second: which focus session runs, phase changes, the game guard, focus minutes."""
         now_dt = dt.datetime.now()
         now = now_dt.timestamp()
+        if self.pomo is None and not getattr(self, "_pomo_restored", False):     # r68: a session from before a restart
+            self._pomo_restored = True
+            lv = self.state.get("pomo_live")
+            if isinstance(lv, dict) and lv.get("ph") and lv.get("free") and now < lv.get("end", 0):
+                self.pomo, self.pomo_key, self.pomo_phase = dict(lv), lv["key"], lv["ph"]
+                print(f"focus: {lv['name']} session back after the restart ({'paused' if lv.get('paused') else lv['ph']})")
+                self.js("pomo", self.pomo_js())
         p = self.pomo
         if p and p.get("free"):
             blk_key = p["key"] if now < p["end"] else None
@@ -5172,24 +5295,41 @@ class Host(QWidget):
                 t0 = (a[1] if isinstance(a, list) and a[0] == blk_key and blk[2].timestamp() - 60 <= a[1] <= blk[3].timestamp()
                       else blk[2].timestamp())               # an anchor from another day's block with the same key doesn't count
                 self.pomo = dict(key=blk_key, cat=blk[1], name=island_study.SUBJ[blk[1]], t0=t0, end=blk[3].timestamp())
+                lv = self.state.get("pomo_live")                 # r68: paused / skipped earlier (before a restart)
+                if isinstance(lv, dict) and lv.get("key") == blk_key and lv.get("ph") and not lv.get("free"):
+                    self.pomo = dict(lv, end=blk[3].timestamp())
+            else:
+                self.state.pop("pomo_live", None)
             self.guard_game = None
             self.js("pomo", self.pomo_js())
         if not self.pomo:
             return
+        p = self.pomo
+        if "ph" in p and not p.get("paused") and now >= p["ph_end"]:     # r68: next phase
+            if not p.get("free") and now >= p["end"] - 1:
+                pass                                             # the plan block is over: the block check ends it
+            else:
+                self.pomo_next(now)
+                self.pomo_save()
         phase, pend, n = self.pomo_phase_at(now)
         name = self.pomo["name"]
         if phase != self.pomo_phase:
             first = self.pomo_phase is None
             self.pomo_phase = phase
+            fm = int(p.get("F", island_study.FOCUS_S) // 60)
+            bm = int((p.get("blen") or p.get("B", island_study.BREAK_S)) // 60)
             if phase == "break":
-                self.hud("timer", "Break · 10 min", r=f"{name} · water, stretch", ms=4500)
+                long_b = bool(p.get("blen")) and p.get("blen") == p.get("LB") and p.get("LB") != p.get("B")
+                self.hud("timer", f"{'Long break' if long_b else 'Break'} · {bm} min", r=f"{name} · water, stretch", ms=4500)
                 self.sound("done")
             elif not first:
-                self.hud("timer", f"Back to {name}", r="50 min", ms=3000)
+                self.hud("timer", f"Back to {name}", r=f"{fm} min", ms=3000)
                 self.sound("info")
             elif now - self.pomo["t0"] < 120:
-                self.hud("timer", f"{name} · focus", r="50 + 10", ms=3000)
+                self.hud("timer", f"{name} · focus", r=f"{fm} + {bm}", ms=3000)
             self.js("pomo", self.pomo_js())
+        if p.get("paused"):
+            return                                               # r68: paused: no study time, no game guard
         if phase != "focus" or self.mock_on():
             return
         # distraction guard: a game in front during focus time
@@ -5218,7 +5358,11 @@ class Host(QWidget):
         if self.guard_game:
             self.guard_game = None
             self.js("pomo", self.pomo_js())
-        self.study.add_secs(now_dt.date(), self.pomo["cat"], 1)
+        p["done"] = p.get("done", 0) + 1                       # r68: focused seconds this session
+        if int(p["done"]) % 60 == 0 and "ph" in p:
+            self.pomo_save()
+        if self.pomo["cat"] in island_study.SUBJ:
+            self.study.add_secs(now_dt.date(), self.pomo["cat"], 1)
 
     def mock_tick(self):
         now = time.time()
@@ -6144,6 +6288,21 @@ class Host(QWidget):
             self.save_state()
             self.block_tick(quiet=True)
             return self.hud("lock", "Distractions blocked", r=f"until {self.t12(dt.datetime.fromtimestamp(self._block_until))} · in ~1 min", ms=2800)
+        m = re.match(r"^focus\s+(pause|resume|toggle|skip|next|\+\s*\d+)$", low)     # r68
+        if m:
+            w = m.group(1).replace(" ", "")
+            if w.startswith("+"):
+                return self.pomo_ctl("add", max(1, min(60, int(w[1:]))))
+            return self.pomo_ctl("skip" if w in ("skip", "next") else w)
+        m = re.match(r"^focus\s+(?:(\S+)\s+)?(\d{1,3})(?:\s*m(?:in)?)?$", low)     # r68: "focus 25", "focus physics 25"
+        if m and (not m.group(1) or island_study.subject(m.group(1))):
+            cat = island_study.subject(m.group(1)) if m.group(1) else "FO"
+            name = island_study.SUBJ[cat] if cat in island_study.SUBJ else "Focus"
+            self.pomo = self.pomo_new(cat, name, int(m.group(2)))
+            self.pomo_key, self.pomo_phase = self.pomo["key"], None
+            self.pomo_save()
+            self.js("pomo", self.pomo_js())
+            return True
         m = re.match(r"^focus(?:\s+(\S+))?$", low)
         if m:
             w = m.group(1)
@@ -6152,6 +6311,7 @@ class Host(QWidget):
                     if not self.pomo.get("free"):
                         self.state["pomo_skip"] = [self.pomo["key"], str(self.model.today())]
                     self.pomo, self.pomo_key = None, None
+                    self.state.pop("pomo_live", None)            # r68
                     self.save_state()
                     self.js("pomo", None)
                 return self.hud("timer", "Focus stopped", ms=1300)
@@ -6166,13 +6326,17 @@ class Host(QWidget):
             if self.pomo and not self.pomo.get("free") and (not w or cat == self.pomo["cat"]):
                 self.pomo["t0"] = time.time()                    # restart the 50/10 clock from now
                 self.state["pomo_anchor"] = [self.pomo["key"], self.pomo["t0"]]
+                if "ph" in self.pomo:                            # r68: a phase-by-phase one starts a fresh focus
+                    self.pomo.update(ph="focus", ph_end=min(time.time() + self.pomo["F"], self.pomo["end"]), paused=None, left=None)
+                    self.pomo_save()
                 self.save_state()
             else:
                 if not cat:
                     return self.hud("info", "focus physics · maths · bio · history", ms=2200)
-                self.pomo = dict(key=f"free-{int(time.time())}", cat=cat, name=island_study.SUBJ[cat], t0=time.time(),
-                                 end=time.time() + 3 * 3600, free=True)
+                self.pomo = self.pomo_new(cat, island_study.SUBJ[cat], island_study.FOCUS_S // 60,     # r68: phase by phase
+                                          end=time.time() + 3 * 3600)
                 self.pomo_key = self.pomo["key"]
+                self.pomo_save()
             self.pomo_phase = None
             self.js("pomo", self.pomo_js())
             return True

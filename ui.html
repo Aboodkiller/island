@@ -2156,81 +2156,131 @@ body.notch.dock-top #isl{box-shadow:0 8px 22px rgba(0,0,0,.28),inset 0 -1px 0 rg
 .dk-tm.run .fd b,.foc .fd b{text-shadow:0 0 calc(var(--fh) * .35) color-mix(in srgb,var(--fc) 30%,transparent)}
 .dk-tm.pick .fd b{color:#e9ebf1}
 .dk-tm.k-done .fd b,.foc.f-done .fd b{color:#4ade80}
-/* focus view: the song on the left, the flip clock beside it */
+/* ====================================================================== r68: focus view v2: fills the whole screen, sized from the
+   screen itself (vh), so it reads from across the room at any zoom. Cover + song on the left, the clock + the session's buttons on the right. */
 #dk-foc:empty{display:none}
-.foc{position:fixed;inset:0;z-index:18;background:#06070a;overflow:hidden;display:flex;flex-direction:column;
-  padding:calc(env(safe-area-inset-top) + 18px) calc(env(safe-area-inset-right) + 26px) calc(env(safe-area-inset-bottom) + 22px) calc(env(safe-area-inset-left) + 26px)}
+.foc{--u:1vh;--g:max(10px,calc(2.4 * var(--u)));position:fixed;inset:0;z-index:18;background:#06070a;overflow:hidden;display:flex;flex-direction:column;
+  padding:calc(env(safe-area-inset-top) + max(10px,calc(2.6 * var(--u)))) calc(env(safe-area-inset-right) + max(14px,2.8vw))
+          calc(env(safe-area-inset-bottom) + max(12px,calc(3.2 * var(--u)))) calc(env(safe-area-inset-left) + max(14px,2.8vw))}
 .foc.enter{animation:focIn .6s var(--soft)}
 @keyframes focIn{from{opacity:0;transform:scale(1.025)}to{opacity:1;transform:none}}
 .foc .bgart{position:absolute;inset:-90px;background-size:cover;background-position:center;opacity:.62;filter:blur(70px) saturate(1.5) brightness(.42);animation:drift 40s ease-in-out infinite alternate}
 .foc .bgart.pb{opacity:.8;filter:brightness(.55) saturate(1.2)!important}
-.foc-shade{position:absolute;inset:0;background:radial-gradient(70% 70% at 72% 50%,color-mix(in srgb,var(--fc) 15%,transparent),transparent 72%),linear-gradient(180deg,rgba(6,7,10,.3),rgba(6,7,10,.72))}
+.foc-shade{position:absolute;inset:0;background:radial-gradient(58% 70% at 66% 44%,color-mix(in srgb,var(--fc) 17%,transparent),transparent 72%),linear-gradient(180deg,rgba(6,7,10,.22),rgba(6,7,10,.72))}
 .foc>*{position:relative}
 .foc>.bgart,.foc>.foc-shade{position:absolute}
-.foc-top{display:flex;align-items:center;gap:12px;flex:none;height:46px}
+/* top: what's running + the rounds, the time, back to the board */
+.foc-top{display:flex;align-items:center;gap:max(10px,1.4vw);flex:none;height:max(38px,calc(7.4 * var(--u)));margin-bottom:var(--g)}
 .foc-top .sp{flex:1}
-.foc-k{display:flex;align-items:center;gap:9px;height:40px;padding:0 17px 0 13px;border-radius:20px;background:color-mix(in srgb,var(--fc) 15%,rgba(255,255,255,.04));
-  color:var(--fc);font-weight:780;font-size:13px;letter-spacing:.12em;text-transform:uppercase;min-width:0}
-.foc-k i{font-style:normal;color:var(--fg);text-transform:none;letter-spacing:0;font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.foc-now{font-size:21px;font-weight:760;font-variant-numeric:tabular-nums;color:var(--mut);margin-right:4px}
-.foc-x{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:20px;background:rgba(255,255,255,.07);font-weight:720;font-size:14px;cursor:pointer;
-  color:var(--fg);transition:background .2s,transform .14s var(--spring)}
+.foc-k{display:flex;align-items:center;gap:max(8px,calc(1.2 * var(--u)));height:100%;padding:0 max(15px,calc(2.6 * var(--u))) 0 max(12px,calc(1.9 * var(--u)));border-radius:99px;min-width:0;
+  background:color-mix(in srgb,var(--fc) 16%,rgba(255,255,255,.04));color:var(--fc);font-size:max(12px,calc(2.4 * var(--u)));font-weight:820;letter-spacing:.14em;text-transform:uppercase;
+  transition:color .4s,background .4s}
+.foc-k svg{width:max(17px,calc(3.3 * var(--u)));height:max(17px,calc(3.3 * var(--u)));flex:none}
+.foc-k b{font-weight:inherit;white-space:nowrap}
+.foc-k i{font-style:normal;color:var(--fg);text-transform:none;letter-spacing:-.005em;font-weight:730;font-size:max(14px,calc(2.9 * var(--u)));white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;min-width:0;padding-left:max(9px,calc(1.3 * var(--u)));border-left:1px solid rgba(255,255,255,.16)}
+#foc-dots{display:flex;flex:none}
+.fdots{display:inline-flex;align-items:center;gap:max(5px,calc(.9 * var(--u)))}
+.fdots i{width:max(9px,calc(1.6 * var(--u)));height:max(9px,calc(1.6 * var(--u)));border-radius:50%;background:rgba(255,255,255,.14);transition:background .4s,box-shadow .4s}
+.fdots i.on{background:var(--fc)}
+.fdots i.now{background:transparent;box-shadow:inset 0 0 0 2px var(--fc);animation:fdot 2.6s ease-in-out infinite}
+@keyframes fdot{50%{box-shadow:inset 0 0 0 2px var(--fc),0 0 14px var(--fc)}}
+.foc-now{font-size:max(17px,calc(3.5 * var(--u)));font-weight:740;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.62);letter-spacing:-.01em}
+.foc-x{display:inline-flex;align-items:center;gap:max(7px,calc(1.1 * var(--u)));height:100%;padding:0 max(15px,calc(2.5 * var(--u)));border-radius:99px;background:rgba(255,255,255,.08);
+  font-weight:730;font-size:max(13px,calc(2.4 * var(--u)));cursor:pointer;color:var(--fg);transition:background .2s,transform .14s var(--spring)}
+.foc-x svg{width:max(17px,calc(3.1 * var(--u)));height:max(17px,calc(3.1 * var(--u)))}
+.foc-x:hover{background:rgba(255,255,255,.14)}
 .foc-x:active{transform:scale(.94)}
-.foc-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.3fr);gap:clamp(24px,4vw,72px);align-items:safe center;padding:10px clamp(0px,2.5vw,48px);overflow-y:auto;scrollbar-width:none}
-.foc-l{display:flex;flex-direction:column;gap:16px;min-width:0;width:100%;max-width:min(520px,46vh);justify-self:center}
-.foc-art{width:100%;aspect-ratio:1;border-radius:28px;background:#1a1d27 center/cover;box-shadow:0 30px 90px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.05);
-  display:grid;place-items:center;color:var(--dim);transition:transform .6s var(--soft),filter .6s}
-.foc:not(.playing) .foc-art{transform:scale(.93);filter:saturate(.6) brightness(.85)}
+/* the two columns */
+.foc-grid{--aw:min(50vh,30vw);flex:1;min-height:0;display:grid;grid-template-columns:var(--aw) minmax(0,1fr);column-gap:max(18px,3.8vw)}
+.foc-l,.foc-r{min-width:0;min-height:0;display:flex;flex-direction:column}
+.foc-l{gap:var(--g)}
+.foc-artw{flex:1 1 0;min-height:0;container-type:size;display:flex;align-items:flex-end}
+.foc-art{width:min(100cqw,100cqh);aspect-ratio:1;border-radius:max(16px,calc(3.2 * var(--u)));background:#1a1d27 center/cover;color:var(--dim);display:grid;place-items:center;
+  box-shadow:0 30px 90px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.05),0 0 70px -18px color-mix(in srgb,var(--glowc,#1ed760) 55%,transparent);transition:transform .6s var(--soft),filter .6s}
+.foc-art svg{width:34%;height:34%}
+.foc:not(.playing) .foc-art{transform:scale(.95);filter:saturate(.6) brightness(.82)}
+.foc-song{flex:none;display:flex;flex-direction:column;gap:max(7px,calc(1.5 * var(--u)));min-width:0}
 .foc-meta{min-width:0}
-.foc-t{font-size:clamp(21px,2.2vw,30px);font-weight:790;letter-spacing:-.02em;line-height:1.15}
-.foc-a{font-size:15.5px;color:var(--mut);margin-top:4px}
-.foc-lyr{margin-top:0}
-.foc .lyr .la{font-size:20px;font-weight:760;line-height:1.25}
-.foc .lyr .lb{font-size:14px}
-.foc .dkm-ctl{padding:0}
-.foc .dkm-ctl>span{width:54px;height:54px}
-.foc .dkm-ctl>span.pp{width:74px;height:74px;border-radius:37px}
-.foc-vol{margin-top:2px;height:50px}
-.foc-r{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;min-width:0}
-.foc-r::before{content:"";position:absolute;left:50%;top:50%;width:min(80%,640px);aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);
-  background:radial-gradient(closest-side,color-mix(in srgb,var(--fc) 20%,transparent),transparent);filter:blur(24px);animation:focBreathe 9s ease-in-out infinite;pointer-events:none;z-index:-1}
-@keyframes focBreathe{50%{transform:translate(-50%,-50%) scale(1.14);opacity:.55}}
-.foc-r .flip{--fh:clamp(110px,min(18vw,32vh),300px)}
-.foc-bar{width:min(86%,760px);height:6px;margin:4px 0 0}
-.foc-note{font-size:16px;color:var(--mut);font-weight:640;font-variant-numeric:tabular-nums;text-align:center}
-.foc-acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-.foc-acts .dk-btn{height:44px;padding:0 22px;border-radius:22px;font-size:14px}
+.foc-t{font-size:max(19px,calc(4.5 * var(--u)));font-weight:810;letter-spacing:-.022em;line-height:1.12}
+.foc-a{font-size:max(13px,calc(2.6 * var(--u)));color:var(--mut);margin-top:max(3px,calc(.6 * var(--u)));font-weight:620}
+.foc .lnk{color:var(--tint,#a78bfa);cursor:pointer;font-weight:720}
+.foc .lyr{margin-top:max(6px,calc(1.2 * var(--u)));min-height:0}
+.foc .lyr .la{font-size:max(15px,calc(3.1 * var(--u)));font-weight:770;line-height:1.24;text-shadow:0 0 24px color-mix(in srgb,var(--glowc,#1ed760) 35%,transparent)}
+.foc-seek{font-size:max(11px,calc(1.9 * var(--u)))}
+.foc-seek .mp-b{background:#fff}
+.foc-tr{display:flex;align-items:center;gap:max(4px,calc(1.2 * var(--u)))}
+.foc-tr>span{width:max(44px,calc(8 * var(--u)));height:max(44px,calc(8 * var(--u)));border-radius:50%;display:grid;place-items:center;color:#fff;cursor:pointer;flex:none;
+  transition:transform .15s var(--spring),background .2s}
+.foc-tr>span svg{width:54%;height:54%}
+.foc-tr>span:hover{background:rgba(255,255,255,.1)}
+.foc-tr>span:active{transform:scale(.9)}
+.foc-tr>span.pp{width:max(56px,calc(10.4 * var(--u)));height:max(56px,calc(10.4 * var(--u)));background:#fff;box-shadow:0 10px 32px rgba(0,0,0,.45)}
+.foc-tr>span.pp svg{width:42%;height:42%}
+.foc-tr>span.pp:hover{background:#eceef3}
+.foc-tr>.xh{margin-left:auto}
+.foc-tr>.xh svg{width:48%;height:48%}
+/* the clock: as big as the space allows (width-bound on a laptop, height-bound on a wide screen) */
+.foc-r{align-items:center;gap:max(8px,calc(1.8 * var(--u)))}
+.foc-clock{flex:1 1 0;min-height:0;align-self:stretch;container-type:size;display:grid;place-items:center;position:relative}
+.foc-clock::before{content:"";position:absolute;left:50%;top:50%;width:min(92cqw,150cqh);aspect-ratio:1.6;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:-1;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--fc) 22%,transparent),transparent);filter:blur(26px);animation:focBreathe 9s ease-in-out infinite;transition:opacity .6s}
+@keyframes focBreathe{50%{transform:translate(-50%,-50%) scale(1.12);opacity:.55}}
+.foc-clock .flip{--fh:min(80cqh,calc(100cqw / 3.3))}
+.foc-clock .flip.long{--fh:min(100cqh,calc(100cqw / 3.25))}
+.foc-bar{flex:none;width:min(100%,92cqw);height:max(5px,calc(1 * var(--u)));margin:0}
+.foc-note{flex:none;font-size:max(14px,calc(2.8 * var(--u)));color:rgba(255,255,255,.66);font-weight:640;font-variant-numeric:tabular-nums;text-align:center;min-height:1.3em}
+.foc-ses{flex:none;display:flex;gap:max(8px,calc(1.4 * var(--u)));justify-content:center;flex-wrap:wrap;margin-top:max(2px,calc(.6 * var(--u)))}
+.foc-ses .dk-btn{height:max(46px,calc(9 * var(--u)));padding:0 max(16px,calc(3 * var(--u)));border-radius:99px;font-size:max(14px,calc(2.7 * var(--u)));font-weight:760;
+  gap:max(7px,calc(1.1 * var(--u)));background:rgba(255,255,255,.09);color:var(--fg);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.foc-ses .dk-btn .bl{white-space:nowrap}
+.foc-ses .dk-btn svg{width:max(16px,calc(3.1 * var(--u)));height:max(16px,calc(3.1 * var(--u)));flex:none}
+.foc-ses .dk-btn:hover{background:rgba(255,255,255,.15)}
+.foc-ses .dk-btn.pri{min-width:max(150px,calc(27 * var(--u)));padding:0 max(22px,calc(4.4 * var(--u)));background:var(--fc);color:#0a0b0f;
+  box-shadow:0 10px 34px -6px color-mix(in srgb,var(--fc) 60%,transparent)}
+.foc-ses .dk-btn.pri:hover{filter:brightness(1.1);background:var(--fc)}
 .foc.f-brk .foc-k i{color:#d1fae5}
-.foc-empty{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:30px 10px}
-.foc-empty .ic{width:86px;height:86px;border-radius:28px;display:grid;place-items:center;background:rgba(255,255,255,.05);color:var(--mut);margin-bottom:6px}
-.foc-empty b{font-size:20px;font-weight:760}
-/* portrait screens and narrow windows: the clock on top, the song under it */
-@media (max-height:860px){.foc-vol{display:none!important}}
+/* paused: the digits dim and breathe, the glow sleeps */
+.foc.f-paused .foc-k{color:#b4bccf;background:rgba(255,255,255,.08)}
+.foc.f-paused .flip,.dk-tm.paused .flip{animation:fcPause 2.4s ease-in-out infinite}
+@keyframes fcPause{0%,100%{opacity:.42}50%{opacity:.78}}
+.foc.f-paused .foc-clock::before{opacity:.18;animation-play-state:paused}
+.foc.f-paused .foc-bar b,.dk-tm.paused .tm-bar b{background:#8b95b5;box-shadow:none}
+.foc.f-paused .fdots i.now{animation:none}
+/* the timer card on the board: the rounds and the session's buttons */
+.dk-tm .fdots{flex:none;gap:5px}
+.dk-tm .fdots i{width:8px;height:8px}
+.dk-tm .fdots i.now{box-shadow:inset 0 0 0 1.6px var(--fc)}
+.dk-tm .fc-pp{min-width:92px;justify-content:center}
+.dk-tm.paused .tm-k{color:#b4bccf}
+/* portrait: the clock on top, the song under it */
 @media (orientation:portrait){
-  .foc-body{grid-template-columns:1fr;grid-template-rows:auto auto;align-content:safe center;gap:clamp(18px,4vh,40px);overflow-y:auto;scrollbar-width:none}
+  .foc{--u:.66vh}
+  .foc-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;row-gap:calc(var(--g) * 1.6);align-content:center;overflow-y:auto;scrollbar-width:none}
   .foc-r{order:-1}
-  .foc-r .flip{--fh:clamp(78px,min(23vw,20vh),220px)}
-  .foc-l{max-width:min(560px,100%)}
-  .foc-art{width:min(100%,32vh);margin:0 auto}
-  .foc-meta{text-align:center}
+  .foc-clock{flex:none;height:min(calc(30 * var(--u)),calc((100vw - 2 * max(14px,2.8vw)) / 3.25))}
+  .foc-l{align-items:center;text-align:center}
+  .foc-artw{flex:none;container-type:normal;display:block}
+  .foc-art{width:min(30vh,72vw)}
+  .foc-song{width:min(100%,560px)}
+  .foc-tr{justify-content:center}
+  .foc-tr>.xh{margin-left:0}
 }
 @media (max-width:699px){
-  .foc{padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 14px)}
+  .foc-ses{flex-wrap:nowrap;gap:8px}
+  .foc-ses .dk-btn{padding:0 13px;font-size:14.5px;gap:6px}
+  .foc-ses .dk-btn.pri{min-width:0;flex:1 1 auto;max-width:150px;padding:0 16px}
+  .foc-ses .fc-end .bl{display:none}
+  .dk-tm .tm-row .ghost[data-a="fc_open"]{display:none}
   .foc-now{display:none}
   .foc-x b{display:none}
-  .foc-k{padding:0 14px 0 11px}
-  .foc-art{width:min(100%,26vh);border-radius:22px}
-  .foc .dkm-ctl>span{width:50px;height:50px}.foc .dkm-ctl>span.pp{width:66px;height:66px}
+  .foc-x{padding:0 max(12px,calc(1.8 * var(--u)))}
   .dk-tm .flip{--fh:78px}
   .dkm-bt{top:14px;right:14px}
   .dkm-top{padding-right:0;padding-top:44px}
 }
-@media (orientation:landscape) and (max-height:520px){
-  .foc-top{height:38px}
-  .foc-r .flip{--fh:clamp(60px,20vh,120px)}
-  .foc-l{gap:10px;max-width:min(420px,100%)}
-  .foc-art{width:min(100%,34vh)}
-  .foc-lyr,.foc-vol{display:none!important}
+@media (orientation:landscape) and (max-height:430px){
+  .foc .lyr{display:none!important}
 }
 /* tablet standing up: the song and the timer side by side across the top */
 @media (orientation:portrait) and (min-width:700px){
@@ -2781,18 +2831,28 @@ function focus() {
   if (pm && S.pomo.free) cur = {cat: S.pomo.cat, title: S.pomo.name, frac: pm.frac, left: pm.left, free: true};
   return {cur, nxt: d.focus.nxt};
 }
-function pomoNow() {               // focus session: 50 min focus + 10 min break, anchored at the block start
+function pomoNow() {               // focus session: phase by phase (r68: pause / skip / +5, Pomodoro breaks) or a plan block's 50 + 10
   const p = S.pomo; if (!p) return null;
-  const t = Date.now(); if (t >= p.end) return null;
+  const t = Date.now();
+  if (p.ph) {
+    const brk = p.ph === "break", len = Math.max(1, p.len || (brk ? p.B : p.F) || 1) * 1000;
+    const left = p.paused ? (p.left || 0) * 1000 : Math.max(0, p.ph_end - t);
+    const pcol = brk ? "#4ade80" : (p.guard ? "var(--bad)" : (CAT[p.cat] || "#c084fc"));
+    return {phase: p.ph, frac: Math.min(1, Math.max(0, 1 - left / len)), left: left / 60000, paused: !!p.paused, n: p.n || 0,
+            end: p.paused ? 0 : p.ph_end, len: len / 1000, F: p.F, B: p.B, LB: p.LB, every: p.every || 4, done: p.done || 0,
+            long: brk && p.LB !== p.B && Math.round(len / 1000) === p.LB, pcol, col: p.paused ? "#8b95b5" : pcol};
+  }
+  if (t >= p.end) return null;
   const F = 3000e3, C = 3600e3, e = t - p.t0;
-  let phase = "focus", s0 = p.t0, end = Math.min(p.t0 + F, p.end);
+  let phase = "focus", s0 = p.t0, end = Math.min(p.t0 + F, p.end), n = 0;
   if (e >= 0) {
-    const n = Math.floor(e / C), r = e % C;
+    n = Math.floor(e / C); const r = e % C;
     if (r < F) { s0 = p.t0 + n * C; end = Math.min(s0 + F, p.end); }
     else { phase = "break"; s0 = p.t0 + n * C + F; end = Math.min(p.t0 + (n + 1) * C, p.end); }
   }
+  const pcol = phase === "break" ? "#4ade80" : (p.guard ? "var(--bad)" : (CAT[p.cat] || "#c084fc"));
   return {phase, frac: Math.min(1, Math.max(0, (t - s0) / Math.max(1, end - s0))), left: Math.max(0, (end - t) / 60000),
-          col: phase === "break" ? "#4ade80" : (p.guard ? "var(--bad)" : CAT[p.cat])};
+          paused: false, n, end, len: (end - s0) / 1000, F: 3000, B: 600, LB: 600, every: 99, done: 0, long: false, pcol, col: pcol};
 }
 setInterval(() => { if (prayChip() && S.mode === "pill") renderPill(); }, 30000);
 setInterval(() => { if (S.pomo && (S.mode === "pill" || S.mode === "panel")) { if (S.mode === "pill") renderPill(); else renderPanel(false); } }, 20000);
@@ -2898,7 +2958,7 @@ function pillClean(d, cur, it, m, c) {
   let h = `<div class="pill-top pc" style="height:100%;--c:${c}"><span class="pc-lead" title="${late ? late + " late today" : ""}">${lead}${late ? `<i class="pc-late">${late}</i>` : ""}</span>`;
   if (it) {
     const leave = !cur && it.cat === "T" && /uni/i.test(it.title || "") && it.until <= 30;
-    const sub = pm ? (S.pomo.guard ? "close " + esc(S.pomo.guard) : pm.phase + " · " + roll("cd", fmt(pm.left)) + (pm.phase === "break" ? "" : " left"))
+    const sub = pm ? (S.pomo.guard ? "close " + esc(S.pomo.guard) : (pm.paused ? "paused" : pm.phase) + " · " + roll("cd", fmt(pm.left)) + (pm.phase === "break" ? "" : " left"))
       : cur ? roll("cd", fmt(cur.left)) + " left" : (leave ? "leave in " : "in ") + roll("cd", fmt(it.until));
     const sc = pm ? pm.col : cur ? c : leave ? (it.until <= 10 ? "var(--bad)" : "#f59e0b") : "var(--mut)";
     h += `<div class="main"><span class="t ell" style="max-width:${mediaOn() ? 170 : 250}px">${esc(shortT(it.title))}</span><span class="pc-sub" style="color:${sc}">${sub}</span></div>`;
@@ -3864,8 +3924,8 @@ function studyTop() {
   let h = `<div class="exr">${x.exams.map(e => `<span class="exc ${e.days <= 7 ? "hot" : ""} ${e.tbc ? "tbc" : ""}" data-a="study_exam" data-v="${esc(e.name.toLowerCase().replace(" ", ""))}" style="--c:${CAT[e.cat]}" title="${e.tbc ? "Exact date not set yet · click to set it" : esc(e.date) + " · click to change"}"><b>${e.days}</b><span>${esc(e.name)}</span></span>`).join("")}</div>`;
   const pm = pomoNow();
   if (pm) h += `<div class="pomoc ${S.pomo.guard ? "guard" : ""}" style="--c:${pm.col}">${ring(46, pm.frac, pm.col, 4, `<span style="font-size:11px">${Math.ceil(pm.left)}m</span>`)}
-      <div class="col" style="flex:1;gap:2px"><span class="t" style="font-size:14px">${esc(S.pomo.name)} · ${S.pomo.guard ? "close " + esc(S.pomo.guard) : pm.phase}</span>
-      <span class="ds">${pm.phase === "break" ? "10 min break, then back to it" : "50 min focus, then a 10 min break"} · type <b>focus</b> to restart the clock</span></div></div>`;
+      <div class="col" style="flex:1;gap:2px"><span class="t" style="font-size:14px">${esc(S.pomo.name)} · ${S.pomo.guard ? "close " + esc(S.pomo.guard) : pm.paused ? "paused" : pm.phase}</span>
+      <span class="ds">${pm.phase === "break" ? Math.round(pm.len / 60) + " min break, then back to it" : Math.round(pm.F / 60) + " min focus, then a " + Math.round(pm.B / 60) + " min break"} · <b>focus pause</b> / <b>focus skip</b> / <b>focus +5</b></span></div></div>`;
   const mn = x.min || {week: {}, today: {}}, wk = mn.week || {}, td = mn.today || {};
   const sumW = Object.values(wk).reduce((a, b) => a + b, 0), sumT = Object.values(td).reduce((a, b) => a + b, 0), top = Math.max(60, ...Object.values(wk));
   h += `<div class="sec"><span>Focus this week</span><span>${fmtH(sumW)} · today ${fmtH(sumT)}${mn.caught ? ` · caught gaming ${mn.caught}×` : ""}</span></div><div class="mins">`;
@@ -3906,7 +3966,7 @@ function studyHero(st) {
   const it = cur || nxt, chat = c => S.study && S.study.chats && S.study.chats[c] ? `<span class="sbig ic" data-a="study_chat" data-v="${c}" title="Open the chat">${CHAT_I}</span>` : "";
   const ar = t => AR.test(t || "") ? "ar" : "";
   if (pm && S.pomo) return `<div class="shero ${S.pomo.guard ? "guard" : ""}" style="--c:${pm.col}">${ring(78, pm.frac, pm.col, 6, `<b class="shm">${Math.ceil(pm.left)}</b>`)}
-      <div class="col" style="flex:1;gap:5px;min-width:0"><span class="shk">${pm.phase === "break" ? "Break" : "Focus"} · ${esc(S.pomo.name)} · ${Math.ceil(pm.left)} min left</span>
+      <div class="col" style="flex:1;gap:5px;min-width:0"><span class="shk">${pm.paused ? "Paused" : pm.phase === "break" ? "Break" : "Focus"} · ${esc(S.pomo.name)} · ${Math.ceil(pm.left)} min left</span>
       <span class="sht">${S.pomo.guard ? "Close " + esc(S.pomo.guard) : pm.phase === "break" ? "Stand up, drink water. Back in a bit." : "Just this one thing."}</span>
       ${it ? `<span class="shd ell ${ar(it.desc)}">${esc(it.desc)}</span>` : ""}
       <div class="sacts">${it ? `<span class="sbig ok" data-a="study_tick" data-v="${esc(it.key)}">${hico("ok", 15)}Done</span>` : ""}<span class="sbig" data-a="scmd" data-v="focus stop">Stop</span></div></div></div>`;
@@ -6529,7 +6589,7 @@ function deckNow() {
   if (it) {
     const c = CAT[it.cat] || "var(--ok)", col = pm ? pm.col : c;
     h += `<div class="dk-now">${ring(44, pm ? pm.frac : cur ? cur.frac : 0, col, 3.5, `<span style="color:${c};display:grid">${gly(it.cat, 17)}</span>`)}
-      <div class="col" style="flex:1;min-width:0;gap:2px"><span class="k" style="color:${cur || pm ? col : "var(--dim)"}">${pm ? pm.phase : cur ? "now" : "next"}</span><span class="t">${esc(shortT(it.title))}</span></div>
+      <div class="col" style="flex:1;min-width:0;gap:2px"><span class="k" style="color:${cur || pm ? col : "var(--dim)"}">${pm ? (pm.paused ? "paused" : pm.phase) : cur ? "now" : "next"}</span><span class="t">${esc(shortT(it.title))}</span></div>
       <span class="cd" style="color:${cur ? c : "var(--fg)"}">${pm ? fmt(pm.left) + " left" : cur ? fmt(cur.left) + " left" : "in " + fmt(it.until)}</span></div>`;
   }
   if (T.length > 1) h += `<div class="dk-tmrs" ${it ? "" : 'style="padding-top:12px"'}>${T.map(t => `<div class="dk-tmr ${S.dkArm === t.id ? "arm" : ""}">${hico("timer", 15)}<b class="tmr-t" data-end="${t.end || ""}" data-start="${t.sw ? t.start : ""}">${tmrText(t)}</b>${t.label ? `<i>${esc(t.label)}</i>` : ""}<span data-a="dk_tmr" data-v="${esc(t.id)}">${S.dkArm === t.id ? "✓" : "✕"}</span></div>`).join("")}</div>`;
@@ -6549,7 +6609,7 @@ function deckTools() {
       <div class="dk-pw"><span class="${S.dkPw === "lock" ? "arm" : ""}" data-a="dk_pw" data-v="lock">${hico("lock", 18)}${S.dkPw === "lock" ? "Tap to lock" : "Lock"}</span>
         <span class="${S.dkPw === "screens off" ? "arm" : ""}" data-a="dk_pw" data-v="screens off">${hico("screen", 18)}${S.dkPw === "screens off" ? "Tap again" : "Screens off"}</span></div></div>
     <div class="dk-card"><div class="dk-h"><span>${DASHW ? "This screen" : "This deck"}</span></div>
-      ${DASHW ? `<div class="dk-keys"><span><kbd>Space</kbd>play / pause</span><span><kbd>← →</kbd>song</span><span><kbd>F</kbd>focus view</span><span><kbd>Esc</kbd>back</span><span><kbd>wheel</kbd>on a slider: volume</span></div>` : ""}
+      ${DASHW ? `<div class="dk-keys"><span><kbd>Space</kbd>play / pause</span><span><kbd>← →</kbd>song</span><span><kbd>F</kbd>focus view</span><span><kbd>P</kbd>pause focus</span><span><kbd>Esc</kbd>back</span><span><kbd>wheel</kbd>on a slider: volume</span></div>` : ""}
       <div class="dk-row"><div class="col"><span class="t">Song screen when idle</span><span class="dk-sub">after 2 min untouched · a big clock when nothing plays</span></div><div class="sw ${idle ? "on" : ""}" data-a="dk_idle"><i></i></div></div>
       ${DASHW ? "" : `<div class="dk-row"><div class="col"><span class="t">Keep the screen on</span><span class="dk-sub">${wake}</span></div></div>`}
       <div class="dk-row"><div class="col"><span class="t">Reload</span><span class="dk-sub">if anything looks stuck</span></div><span class="dk-btn" data-a="dk_reload">Reload</span></div></div>`;
@@ -6705,7 +6765,7 @@ function deckInit() {
   document.addEventListener("pointerup", up); document.addEventListener("pointercancel", up);
   document.addEventListener("scroll", () => { clearTimeout(S.dkHoldT); S.dkHoldT = null; }, true);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { S.dkWake = null; deckAwake(); } });
-  document.addEventListener("keydown", fcKeys);                 // r65: space / arrows / F / Esc
+  document.addEventListener("keydown", fcKeys);                 // r65: space / arrows / F / Esc (r68: P pause, S skip, + 5 more)
   document.addEventListener("wheel", fcWheel, {passive: false});  // r65: the wheel on a volume row or the timer
   setInterval(fcTick, 250);
   if (DASHW) { addEventListener("resize", () => dkFit(true)); try { document.fonts.ready.then(() => dkFit(true)); } catch (e) {} }
@@ -6724,13 +6784,18 @@ const FC_MIN = [5, 10, 15, 25, 50, 90];
 const fcPad = n => String(n).padStart(2, "0");
 function fcClock(sec) { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return h ? `${h}:${fcPad(m)}:${fcPad(s)}` : `${fcPad(m)}:${fcPad(s)}`; }
 function fcT12(ms) { const d = new Date(ms), h = d.getHours(); return `${h % 12 || 12}:${fcPad(d.getMinutes())} ${h < 12 ? "am" : "pm"}`; }
+function fcDur(sec) { const m = Math.floor(sec / 60); return m >= 60 ? `${Math.floor(m / 60)}h ${fcPad(m % 60)}m` : `${m} min`; }
 function fcNow() {
   const now = Date.now(), pm = pomoNow();
   if (pm && S.pomo) {
-    const p = S.pomo, brk = pm.phase === "break", end = now + pm.left * 60e3, n = Math.max(0, Math.floor((now - p.t0) / 3600e3)) + 1;
-    return {kind: "pomo", id: "pomo:" + p.t0, focus: true, brk, kick: brk ? "Break" : "Focus", sub: brk ? "water · stretch · eyes off the screen" : p.name,
-      col: brk ? "#4ade80" : (p.guard ? "var(--bad)" : (CAT[p.cat] || "var(--tint,#a78bfa)")), left: pm.left * 60, frac: pm.frac, end,
-      note: `${brk ? "back to it" : "break"} at ${fcT12(end)} · round ${n}`};
+    const p = S.pomo, brk = pm.phase === "break", end = pm.end || (now + pm.left * 60e3);
+    const nextMin = Math.round((brk ? pm.F : ((pm.n + 1) % (pm.every || 4) === 0 && pm.LB !== pm.B ? pm.LB : pm.B)) / 60);
+    const kick = brk ? (pm.long ? "Long break" : "Break") : "Focus";
+    return {kind: "pomo", id: "pomo:" + p.t0, focus: true, brk, paused: pm.paused, kick, sub: p.name && p.name !== "Focus" ? p.name : "",
+      col: pm.pcol, left: pm.left * 60, frac: pm.frac, end, n: pm.n, every: pm.every, done: pm.done, nextMin,
+      note: pm.paused ? `paused · the clock waits for you${pm.done >= 60 ? ` · ${fcDur(pm.done)} focused` : ""}`
+        : (brk ? `back to focus at ${fcT12(end)}` : `${nextMin} min ${(pm.n + 1) % (pm.every || 4) === 0 && pm.LB !== pm.B ? "long break" : "break"} at ${fcT12(end)}`)
+          + (pm.done >= 60 ? ` · ${fcDur(pm.done)} focused` : "")};
   }
   const T = (S.timers || []).filter(t => !t.sw && t.end), sw = (S.timers || []).find(t => t.sw), by = (a, b) => a.end - b.end;
   const ft = T.filter(t => /^focus\b/i.test(t.label || "")).sort(by)[0], t = ft || T.slice().sort(by)[0];
@@ -6764,38 +6829,56 @@ function flipDigit(el, d) {
   el.classList.remove("go"); void el.offsetWidth; el.classList.add("go");
   el._t = setTimeout(() => { q(".fd-b").textContent = q(".fd-ft").textContent = d; el.classList.remove("go"); }, 600);
 }
-/* ---- the timer card (middle column, under the song) */
+HICO.fpause = '<rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/>';
+HICO.fplay = '<path d="M7.5 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8a1 1 0 0 0-1.5.86z" fill="currentColor" stroke="none"/>';
+HICO.fskip = '<path d="M5 6l8 6-8 6zM15 6l7 6-7 6"/>';
+HICO.fplus = '<path d="M12 5v14M5 12h14"/>';
+HICO.fstop = '<rect x="6" y="6" width="12" height="12" rx="2.5"/>';
+if (!CAT.FO) { CAT.FO = "#c084fc"; GLY.FO = "◎"; CATNAME.FO = "Focus"; ICO.FO = HICO.target; }
+function fcDots(f) {                       // this set's rounds: done ones filled, the one you're in glowing
+  const k = Math.max(1, Math.min(6, f.every && f.every < 20 ? f.every : 4)), at = (f.n || 0) % k;
+  let h = ""; for (let i = 0; i < k; i++) h += `<i class="${i < at || (i === at && f.brk) ? "on" : i === at ? "now" : ""}"></i>`;
+  return `<span class="fdots" title="Round ${(f.n || 0) + 1}">${h}</span>`;
+}
+function fcSesBtns(f, big) {                // pause / skip / +5 / end for a session, stop for a timer
+  if (f.kind === "done") return `<span class="dk-btn pri" data-a="fc_done_x">${big ? "Back to the board" : "OK"}</span>`;
+  if (f.kind === "pomo") {
+    const arm = fcArmed("pomo");
+    return `<span class="dk-btn pri fc-pp" data-a="fc_pause" title="${f.paused ? "Carry on" : "Pause"} · P">${hico(f.paused ? "fplay" : "fpause", big ? 22 : 15)}<span class="bl">${f.paused ? "Resume" : "Pause"}</span></span>
+      <span class="dk-btn fc-sk" data-a="fc_skip" title="${f.brk ? "End the break now" : "Take the break now"} · S">${hico("fskip", big ? 20 : 14)}<span class="bl">${f.brk ? "Skip break" : "Break now"}</span></span>
+      <span class="dk-btn fc-add" data-a="fc_add" title="5 more minutes · +">${hico("fplus", big ? 20 : 14)}5</span>
+      <span class="dk-btn fc-end ${arm ? "arm" : ""}" data-a="fc_end" data-v="pomo" title="End the session">${arm ? "Tap again" : hico("fstop", big ? 18 : 13) + (big ? `<span class="bl">End</span>` : "")}</span>`;
+  }
+  return `<span class="dk-btn ${fcArmed(f.id) ? "arm" : ""}" data-a="fc_end" data-v="${esc(f.id)}">${fcArmed(f.id) ? "Tap again" : f.kind === "sw" ? "Stop" : "Cancel"}</span>`;
+}
 function fcArmed(k) { return S.fcArm === k && Date.now() < (S.fcArmUntil || 0); }
 function deckTimer() {
   const f = S.fcPick ? null : fcNow(), mins = S.fcMin || 25;
   if (f) {
-    const end = f.kind === "done" ? `<span class="dk-btn" data-a="fc_done_x">OK</span>`
-      : f.kind === "pomo" ? `<span class="dk-btn ${fcArmed("pomo") ? "arm" : ""}" data-a="fc_end" data-v="pomo">${fcArmed("pomo") ? "Tap again to end" : "End focus"}</span>`
-      : `<span class="dk-btn ${fcArmed(f.id) ? "arm" : ""}" data-a="fc_end" data-v="${esc(f.id)}">${fcArmed(f.id) ? "Tap again" : f.kind === "sw" ? "Stop" : "Cancel"}</span>`;
-    return `<div class="dk-card dk-tm run k-${f.kind}" style="--fc:${f.col}">
-      <div class="dk-h"><span class="tm-k">${hico(f.kind === "pomo" ? (f.brk ? "cup" : "target") : f.kind === "sw" ? "sw" : f.focus ? "target" : f.kind === "done" ? "ok" : "timer", 14)}${esc(f.kick)}${f.sub ? `<i>${esc(f.sub)}</i>` : ""}</span><span data-fcnote>${esc(f.note)}</span></div>
+    return `<div class="dk-card dk-tm run k-${f.kind} ${f.paused ? "paused" : ""}" style="--fc:${f.col}">
+      <div class="dk-h"><span class="tm-k">${hico(f.kind === "pomo" ? (f.brk ? "cup" : "target") : f.kind === "sw" ? "sw" : f.focus ? "target" : f.kind === "done" ? "ok" : "timer", 14)}${esc(f.paused ? "Paused" : f.kick)}${f.sub ? `<i>${esc(f.sub)}</i>` : ""}</span>${f.kind === "pomo" ? fcDots(f) : ""}<span data-fcnote>${esc(f.note)}</span></div>
       <div class="tm-face" ${f.focus && f.kind !== "done" ? `data-a="fc_open" title="Focus view · F"` : ""}><div class="flip" data-fc="live" role="timer"></div></div>
       ${f.kind === "sw" || f.kind === "done" ? "" : `<div class="tm-bar"><b data-fcbar></b></div>`}
-      <div class="tm-row">${f.focus && f.kind !== "done" ? `<span class="dk-btn pri" data-a="fc_open">${hico("expand", 15)}Focus view</span>` : ""}${end}<div class="sp"></div>${f.kind === "done" ? "" : `<span class="dk-btn ghost" data-a="fc_pick" title="Start another one">${hico("timer", 15)}Another</span>`}</div></div>`;
+      <div class="tm-row">${fcSesBtns(f, false)}<div class="sp"></div>${f.focus && f.kind !== "done" ? `<span class="dk-btn ghost" data-a="fc_open" title="Focus view · F">${hico("expand", 15)}</span>` : ""}${f.kind === "done" || f.kind === "pomo" ? "" : `<span class="dk-btn ghost" data-a="fc_pick" title="Start another one">${hico("timer", 15)}Another</span>`}</div></div>`;
   }
   const study = ((S.data && S.data.study && S.data.study.subjects) || []).filter(x => x && x.cat && x.name);
   return `<div class="dk-card dk-tm pick">
     <div class="dk-h"><span class="tm-k">${hico("timer", 14)}Timer</span><span>${S.fcPick ? `<span class="tm-lnk" data-a="fc_pick_x">back to the running one</span>` : "scroll or tap to set"}</span></div>
     <div class="tm-face pick" data-fcwheel="1" title="Scroll to change the minutes"><div class="flip" data-fc="pick"></div></div>
     <div class="tm-pre">${FC_MIN.map(m => `<span class="${m === mins ? "on" : ""}" data-a="fc_min" data-v="${m}">${m}</span>`).join("")}<i class="sp"></i><span class="adj" data-a="fc_adj" data-v="-5" title="5 minutes less">−5</span><span class="adj" data-a="fc_adj" data-v="5" title="5 minutes more">+5</span></div>
-    <div class="tm-row"><span class="dk-btn pri tm-go" data-a="fc_start" data-v="focus">${hico("target", 16)}Focus ${mins} min</span><span class="dk-btn" data-a="fc_start" data-v="timer">${hico("timer", 15)}Timer</span><span class="dk-btn" data-a="fc_start" data-v="sw">${hico("sw", 15)}Stopwatch</span></div>
-    ${study.length ? `<div class="tm-study"><span>Study</span>${study.map(x => `<span class="ch" data-a="fc_study" data-v="${esc(String(x.cat).toLowerCase())}" style="--c:${CAT[x.cat] || "#a78bfa"}" title="${esc(x.name)}: 50 min focus + 10 min break, with the game guard">${esc(x.name)}</span>`).join("")}</div>` : ""}</div>`;
+    <div class="tm-row"><span class="dk-btn pri tm-go" data-a="fc_start" data-v="focus" title="Focus ${mins} min, then a break, again and again (Pomodoro) · pause any time">${hico("target", 16)}Focus ${mins}</span><span class="dk-btn" data-a="fc_start" data-v="timer">${hico("timer", 15)}Timer</span><span class="dk-btn" data-a="fc_start" data-v="sw">${hico("sw", 15)}Stopwatch</span></div>
+    ${study.length ? `<div class="tm-study"><span>Study</span>${study.map(x => `<span class="ch" data-a="fc_study" data-v="${esc(String(x.cat).toLowerCase())}" style="--c:${CAT[x.cat] || "#a78bfa"}" title="${esc(x.name)}: ${mins} min focus + breaks, with the game guard">${esc(x.name)}</span>`).join("")}</div>` : ""}</div>`;
 }
-/* ---- focus view: the player on the left, the flip clock on the right (fills the board) */
-function focPlayer(m) {
-  if (!m) return `<div class="foc-empty"><span class="ic">${hico("music", 30)}</span><b>Nothing playing</b><span class="mut">Put something on while you work</span>
-    <div class="row" style="gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px"><span class="dk-btn pri" data-a="dk_lib">Your library</span><span class="dk-btn" data-a="dk_srch">Search</span></div></div>`;
-  const art = m.art ? "background-image:var(--art)" : "", dur = m.dur || 0;
-  return `<div class="foc-art" style="${art}">${m.art ? "" : hico("music", 54)}</div>
-    <div class="foc-meta"><div class="foc-t ell" dir="auto">${esc(m.title)}</div><div class="foc-a ell">${esc(m.artist || "")}${m.app ? `<span class="mut"> · ${esc(m.remote ? m.dev || m.app : m.app)}</span>` : ""}</div></div>
-    <div class="lyr foc-lyr"><span class="la"></span><span class="lb"></span></div>
-    ${dur ? `<div class="dkm-seek foc-seek"><span class="mp-a"></span><div class="bar${m.seek !== false ? " sk" : ""}" ${m.seek !== false ? `data-seek="1"` : ""}><b class="mp-b" style="background:#fff"></b></div><span>${fmtS(dur)}</span></div>` : ""}
-    <div id="foc-ctl"></div>`;
+/* ---- focus view: fills the screen. The cover big on the left, the clock filling the rest; the song and the session's
+   buttons under them. Everything sized from the screen (vh), so it reads from across the room at any zoom. */
+function focSong(m) {
+  if (!m) return `<div class="foc-meta"><div class="foc-t">Nothing playing</div><div class="foc-a"><span class="lnk" data-a="dk_lib">Your library</span> · <span class="lnk" data-a="dk_srch">Search</span></div></div>`;
+  const dur = m.dur || 0;
+  return `<div class="foc-meta"><div class="foc-t ell" dir="auto">${esc(m.title)}</div>
+      <div class="foc-a ell">${esc(m.artist || "")}${m.app ? `<span class="mut"> · ${esc(m.remote ? m.dev || m.app : m.app)}</span>` : ""}</div>
+      <div class="lyr foc-lyr"><span class="la"></span></div></div>
+    ${dur ? `<div class="dkm-seek foc-seek"><span class="mp-a"></span><div class="bar${m.seek !== false ? " sk" : ""}" ${m.seek !== false ? `data-seek="1"` : ""}><b class="mp-b"></b></div><span>${fmtS(dur)}</span></div>` : ""}
+    <div class="foc-tr" id="foc-ctl"></div>`;
 }
 function deckFocus() {
   const ov = $("dk-foc"); if (!ov) return;
@@ -6804,32 +6887,37 @@ function deckFocus() {
   if (!on) { if (ov.firstChild) { ov.innerHTML = ""; ov.dataset.k = ""; } return; }
   const m = S.media, art = m && m.art ? "background-image:var(--art)" : "";
   const key = [f.kind, f.id, f.brk ? 1 : 0, f.kick, f.sub, f.col].join("~");
-  if (ov.dataset.k !== key || !$("foc")) {        // the shell: only when the session itself changes (a new song doesn't re-open it)
+  if (ov.dataset.k !== key || !$("foc")) {
     const fresh = !ov.firstChild; ov.dataset.k = key;
     ov.innerHTML = `<div class="foc${fresh ? " enter" : ""}${f.brk ? " f-brk" : ""}${f.kind === "done" ? " f-done" : ""}" id="foc" style="--fc:${f.col}"><div class="bgart" id="foc-bg"></div><div class="foc-shade"></div>
-      <div class="foc-top"><span class="foc-k">${hico(f.brk ? "cup" : f.kind === "done" ? "ok" : "target", 17)}${esc(f.kick)}${f.sub ? `<i>${esc(f.sub)}</i>` : ""}</span><div class="sp"></div>
-        <span class="foc-now" data-fcclock></span><span class="foc-x" data-a="fc_board" title="Back to the board · Esc">${hico("board", 17)}<b>Board</b></span></div>
-      <div class="foc-body"><div class="foc-l" id="foc-l"></div>
-        <div class="foc-r"><div class="flip" data-fc="live" role="timer"></div>${f.kind === "done" ? "" : `<div class="foc-bar"><b data-fcbar></b></div>`}
-          <div class="foc-note" data-fcnote>${esc(f.note)}</div><div class="foc-acts" id="foc-acts"></div></div></div></div>`;
+      <div class="foc-top"><span class="foc-k">${hico(f.brk ? "cup" : f.kind === "done" ? "ok" : "target", 20)}<b id="foc-kick">${esc(f.kick)}</b>${f.sub ? `<i>${esc(f.sub)}</i>` : ""}</span><span id="foc-dots"></span><div class="sp"></div>
+        <span class="foc-now" data-fcclock></span><span class="foc-x" data-a="fc_board" title="Back to the board · Esc">${hico("board", 20)}<b>Board</b></span></div>
+      <div class="foc-grid">
+        <div class="foc-l"><div class="foc-artw"><div class="foc-art" id="foc-art"></div></div><div class="foc-song" id="foc-song"></div></div>
+        <div class="foc-r"><div class="foc-clock"><div class="flip" data-fc="live" role="timer"></div></div>${f.kind === "done" ? "" : `<div class="foc-bar"><b data-fcbar></b></div>`}
+          <div class="foc-note" data-fcnote>${esc(f.note)}</div><div class="foc-ses" id="foc-acts"></div></div>
+      </div></div>`;
   }
-  const fc = $("foc"), bg = $("foc-bg"), L = $("foc-l");
+  const fc = $("foc"), bg = $("foc-bg"), A = $("foc-art"), L = $("foc-song");
   fc.style.setProperty("--glowc", S.glowc || "#1ed760");
   fc.classList.toggle("playing", !!(m && m.playing));
+  fc.classList.toggle("f-paused", !!f.paused);
+  const kk = $("foc-kick"), kt = f.paused ? "Paused" : f.kick; if (kk && kk.textContent !== kt) kk.textContent = kt;
+  const dots = f.kind === "pomo" ? fcDots(f) : "", D = $("foc-dots"); if (D && D.dataset.h !== dots) { D.dataset.h = dots; D.innerHTML = dots; }
   const bc = "bgart" + pbC(art), bs = pbS(art);
   if (bg.className !== bc) bg.className = bc;
   if ((bg.getAttribute("style") || "") !== bs) bg.setAttribute("style", bs);
-  const pk = m ? [m.title, m.artist, m.app, m.dev, m.dur ? 1 : 0, m.seek !== false ? 1 : 0, m.art ? 1 : 0].join("|") : "-";
-  if (L.dataset.k !== pk) { L.dataset.k = pk; L.innerHTML = focPlayer(m); }
-  const set = (id, h) => { const el = $(id); if (el && el.dataset.h !== h) { if (id === "foc-ctl" && S.dkDrag) return; el.dataset.h = h; el.innerHTML = h; } };
+  const ah = m && m.art ? "" : hico("music", 64), as = m && m.art ? "background-image:var(--art)" : "";
+  if ((A.getAttribute("style") || "") !== as) A.setAttribute("style", as);
+  if (A.dataset.h !== ah) { A.dataset.h = ah; A.innerHTML = ah; }
+  const pk = m ? [m.title, m.artist, m.app, m.dev, m.dur ? 1 : 0, m.seek !== false ? 1 : 0].join("|") : "-";
+  if (L.dataset.k !== pk) { L.dataset.k = pk; L.innerHTML = focSong(m); }
+  const set = (id, h) => { const el = $(id); if (el && el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } };
   if (m) {
-    const pp = m.playing ? I.pause(30).replace("#f0f2f8", "#0a0b0f") : I.play(30).replace("#f0f2f8", "#0a0b0f"), k = musicKey(), o = k && soundGet(k);
-    set("foc-ctl", `<div class="dkm-ctl foc-ctlrow">${xBtn("shuf", 21) || "<span></span>"}<span data-a="media_prev">${I.prev(27)}</span><span class="pp" data-a="media_toggle">${pp}</span><span data-a="media_next">${I.next(27)}</span>${xBtn("rep", 21) || "<span></span>"}</div>
-      ${o ? `<div class="dsl foc-vol ${o.mute ? "muted" : ""}" data-dvol="${esc(k)}"><i class="dsl-f" style="width:${(o.v * 100).toFixed(1)}%"></i><span class="dsl-i" data-a="mute" data-v="${esc(k)}">${spk(o.v, o.mute, 18, "currentColor")}</span><span class="dsl-n">${esc(o.name)}</span><span class="dsl-p">${o.mute ? "off" : Math.round(o.v * 100)}</span></div>` : ""}`);
+    const pp = m.playing ? I.pause(34).replace("#f0f2f8", "#0a0b0f") : I.play(34).replace("#f0f2f8", "#0a0b0f");
+    set("foc-ctl", `<span data-a="media_prev" title="Previous · ←">${I.prev(30)}</span><span class="pp" data-a="media_toggle" title="Play / pause · Space">${pp}</span><span data-a="media_next" title="Next · →">${I.next(30)}</span>${xBtn("like", 26)}`);
   }
-  set("foc-acts", f.kind === "done" ? `<span class="dk-btn pri" data-a="fc_done_x">Back to the board</span>`
-    : f.kind === "pomo" ? `<span class="dk-btn ${fcArmed("pomo") ? "arm" : ""}" data-a="fc_end" data-v="pomo">${fcArmed("pomo") ? "Tap again to end" : "End focus"}</span>`
-    : `<span class="dk-btn ${fcArmed(f.id) ? "arm" : ""}" data-a="fc_end" data-v="${esc(f.id)}">${fcArmed(f.id) ? "Tap again to stop" : "Stop"}</span>`);
+  set("foc-acts", fcSesBtns(f, true));
   syncMediaPos();
 }
 /* ---- every 250 ms: digits, bars, the small clocks; a new / ended focus opens / closes the view */
@@ -6848,7 +6936,7 @@ function fcTick() {
   }
   if (S.fcDone && now >= S.fcDone.until) { S.fcDone = null; S.fcView = false; renderAll(); }
   S.fcPrev = f && f.kind !== "done" ? f : S.fcPrev;
-  const sig = f ? [f.kind, f.id, f.focus ? 1 : 0, f.brk ? 1 : 0].join(":") : "";
+  const sig = f ? [f.kind, f.id, f.focus ? 1 : 0, f.brk ? 1 : 0, f.paused ? 1 : 0, f.n || 0].join(":") : "";
   if (sig !== S.fcSig) { S.fcSig = sig; renderAll(); }
   const live = f ? fcClock(f.kind === "sw" ? f.up : f.kind === "done" ? 0 : Math.ceil(f.left - .05)) : "00:00", pick = fcClock((S.fcMin || 25) * 60);
   document.querySelectorAll(".flip[data-fc]").forEach(r => flipSet(r, r.dataset.fc === "pick" ? pick : live));
@@ -6864,9 +6952,12 @@ function fcClick(name, v, a) {
   if (name === "fc_adj") { S.fcMin = Math.max(1, Math.min(180, (S.fcMin || 25) + Number(v))); fcSave("fcMin", S.fcMin); renderAll(); fcTick(); return true; }
   if (name === "fc_start") {
     const m = S.fcMin || 25; S.fcPick = false; S.fcHide = null;
-    send("cmd", v === "focus" ? `timer ${m} focus` : v === "sw" ? "stopwatch" : `timer ${m}`); return true;
+    send("cmd", v === "focus" ? `focus ${m}` : v === "sw" ? "stopwatch" : `timer ${m}`); return true;     // r68: Focus = a Pomodoro session
   }
-  if (name === "fc_study") { S.fcPick = false; S.fcHide = null; send("cmd", "focus " + v); return true; }
+  if (name === "fc_study") { S.fcPick = false; S.fcHide = null; send("cmd", `focus ${v} ${S.fcMin || 25}`); return true; }
+  if (name === "fc_pause") { send("cmd", "focus toggle"); return true; }
+  if (name === "fc_skip") { send("cmd", "focus skip"); return true; }
+  if (name === "fc_add") { send("cmd", "focus +5"); return true; }
   if (name === "fc_open") { const f = fcNow(); if (f && f.focus) { S.fcView = true; S.fcHide = null; renderAll(); } return true; }
   if (name === "fc_board") { S.fcView = false; if (S.fcDone) S.fcDone = null; else { S.fcHide = S.fcKey; fcSave("fcHide", S.fcHide); } renderAll(); return true; }
   if (name === "fc_pick") { S.fcPick = true; renderAll(); return true; }
@@ -6881,12 +6972,15 @@ function fcClick(name, v, a) {
   }
   return false;
 }
-function fcKeys(e) {                     // PC dashboard (and a deck with a keyboard): space, arrows, F, Esc
+function fcKeys(e) {                     // PC dashboard (and a deck with a keyboard): space, arrows, F, P, S, +, Esc
   if (/^(input|textarea|select)$/i.test(e.target.tagName || "") || e.ctrlKey || e.altKey || e.metaKey) return;
-  const k = e.key;
+  const k = e.key, pomo = !!(S.pomo && pomoNow());
   if (k === " " || k === "MediaPlayPause") { e.preventDefault(); send("media_toggle"); return; }
   if (k === "ArrowRight") { send("media_next"); return; }
   if (k === "ArrowLeft") { send("media_prev"); return; }
+  if ((k === "p" || k === "P") && pomo) { fcClick("fc_pause"); return; }
+  if ((k === "s" || k === "S") && pomo) { fcClick("fc_skip"); return; }
+  if ((k === "+" || k === "=") && pomo) { fcClick("fc_add"); return; }
   if (k === "f" || k === "F") { const f = fcNow(); if (f && f.focus) { if (S.fcView) fcClick("fc_board"); else fcClick("fc_open"); } return; }
   if (k === "Escape") {
     if ($("dk-sheet") && $("dk-sheet").firstChild) { deckSearchClose(); return; }
@@ -6915,7 +7009,7 @@ function deckToolsPC() {
       <span class="${S.dkPw === "screens off" ? "arm" : ""}" data-a="dk_pw" data-v="screens off">${hico("screen", 15)}${S.dkPw === "screens off" ? "Tap again" : "Screens off"}</span>
       <span class="${idle ? "on" : ""}" data-a="dk_idle" title="The song screen after 2 min untouched (a big clock when nothing plays)">${hico("moon", 15)}Idle screen ${idle ? "on" : "off"}</span>
       <span data-a="dk_reload" title="Reload the dashboard">${hico("redo", 15)}Reload</span></div>
-    <div class="dk-keys"><span><kbd>Space</kbd>play</span><span><kbd>← →</kbd>song</span><span><kbd>F</kbd>focus view</span><span><kbd>Esc</kbd>back</span><span><kbd>wheel</kbd>volume</span></div></div>`;
+    <div class="dk-keys"><span><kbd>Space</kbd>play</span><span><kbd>← →</kbd>song</span><span><kbd>F</kbd>focus view</span><span><kbd>P</kbd>pause focus</span><span><kbd>Esc</kbd>back</span><span><kbd>wheel</kbd>volume</span></div></div>`;
 }
 function dkFit(force) {
   if (!DASHW) return;
