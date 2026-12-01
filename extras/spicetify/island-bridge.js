@@ -9,7 +9,7 @@
   const P = window.Spicetify && Spicetify.Player;
   if (!P || !Spicetify.CosmosAsync || !P.data) { setTimeout(islandBridge, 600); return; }
   const URL = "http://127.0.0.1:47812/spotify";
-  const VER = 8;                                     // the island tells the deck to run "spicetify apply" when this is older
+  const VER = 9;                                     // the island tells the deck to run "spicetify apply" when this is older
   const post = body => fetch(URL, {method: "POST", headers: {"Content-Type": "text/plain"}, body: JSON.stringify(body)}).catch(() => null);
   let cur = null, title = "", last = {pos: 0, at: 0, playing: false};
 
@@ -120,16 +120,21 @@
 
   function spicyWatch(s, colors) {
     const id = s.uri.split(":")[2];
+    let sentLine = false;
     [700, 2500, 6000, 12000, 20000].forEach((ms, k, all) => setTimeout(async () => {
       if (cur !== s.uri || spicyDone === s.uri) return;
       const got = await spicy(id);
       if (got && cur === s.uri && spicyDone !== s.uri) {
-        spicyDone = s.uri;
-        const nsyl = got[0].reduce((a, l) => a + (l[2] ? l[2].length : 0), 0);
-        post(Object.assign({type: "song", lines: got[0], sync: got[1], colors, via: "spicy", nsyl}, s));
-      } else if (k === all.length - 1 && cur === s.uri) {      // v8: say why there was nothing (the island logs it)
-        post({type: "spicyinfo", uri: s.uri, title: s.title, stores: await spicyStores(true), v: VER});
+        const word = got[1] === "SPICY_SYLLABLE";
+        if (word || !sentLine) {     // v9: line timing goes over first if that's all there is, but keep looking for word timing
+          const nsyl = got[0].reduce((a, l) => a + (l[2] ? l[2].length : 0), 0);
+          post(Object.assign({type: "song", lines: got[0], sync: got[1], colors, via: "spicy", nsyl}, s));
+          sentLine = true;
+        }
+        if (word) spicyDone = s.uri;
       }
+      if (k === all.length - 1 && cur === s.uri && spicyDone !== s.uri)   // v8: say why there was no word timing (the island logs it)
+        post({type: "spicyinfo", uri: s.uri, title: s.title, stores: await spicyStores(true), got: got ? got[1] + " in " + got[2] : "", v: VER});
     }, ms));
   }
   let spicyDone = null;
@@ -147,6 +152,8 @@
   }
 
   async function spicy(id) {            // Spicy Lyrics keeps each track's lyrics in its cache (seconds, per syllable)
+    // v9: look in every Spicy cache and take word timing over line timing (an older cache can still hold line-only lyrics)
+    let best = null;
     try {
       for (const name of await spicyStores(false)) {
         const c = await caches.open(name);
@@ -158,10 +165,10 @@
         let L = w && w.Content !== undefined && !Array.isArray(w.Content) ? w.Content : w;
         if (typeof L === "string") { try { L = JSON.parse(L); } catch (e) { continue; } }
         const got = fromSpicy(L);
-        if (got) return got;
+        if (got) { got[2] = name; if (got[1] === "SPICY_SYLLABLE") return got; if (!best) best = got; }
       }
     } catch (e) {}
-    return null;
+    return best;
   }
 
   function fromSpicy(L) {

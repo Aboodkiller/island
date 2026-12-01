@@ -4490,17 +4490,17 @@ function setWords(el, text, i) {  // the line as timed pieces (syllables / words
   el.innerHTML = text.split(/(\s+)/).map(w => /^\s+$/.test(w) ? w : `<span class="w">${esc(w)}</span>`).join("");
 }
 function lyrMedGap() {               // this song's typical time from one sung line to the next
-  if (S.medK === S.lyr.key) return S.medG;
+  if (S.medL === S.lyr.lines) return S.medG;        // r67: per lyrics version (the same song comes again with new timing)
   const ln = S.lyr.lines, g = [];
   for (let i = 0; i + 1 < ln.length; i++) if (ln[i][1] && ln[i + 1][1]) { const d = ln[i + 1][0] - ln[i][0]; if (d > .4 && d < 15) g.push(d); }
   g.sort((x, y) => x - y);
   const cs = ln.filter(l => l[1]).map(l => String(l[1]).replace(/\s/g, "").length);
-  S.medK = S.lyr.key; S.medG = g.length ? g[g.length >> 1] : 3.5; S.medC = cs.length ? cs.reduce((a, x) => a + x, 0) / cs.length : 20;
+  S.medL = S.lyr.lines; S.medG = g.length ? g[g.length >> 1] : 3.5; S.medC = cs.length ? cs.reduce((a, x) => a + x, 0) / cs.length : 20;
   return S.medG;
 }
 function lyrSegs(i) {             // [{t, a, b}]: Spotify's own syllable times, else words spread over how long the line is sung
   const ln = S.lyr && S.lyr.lines, L = ln && ln[i]; if (!L || !L[1]) return null;
-  if (S.segI === i && S.segK === S.lyr.key) return S.segs;
+  if (S.segI === i && S.segL === ln) return S.segs;   // r67: per lyrics version, not per song: Spicy's word timing replaces the line timing at once
   const text = String(L[1]), t0 = +L[0], tn = ln[i + 1] ? +ln[i + 1][0] : t0 + 5, segs = [];
   const syl = Array.isArray(L[2]) && L[2].length ? L[2] : null;
   if (syl) {
@@ -4529,7 +4529,7 @@ function lyrSegs(i) {             // [{t, a, b}]: Spotify's own syllable times, 
     let at = t0;
     words.forEach(w => { const d = dur * Math.max(1, w.replace(/\s/g, "").length) / chars; segs.push({t: w, a: at, b: at + d}); at += d; });
   }
-  S.segI = i; S.segK = S.lyr.key; S.segs = segs;
+  S.segI = i; S.segL = ln; S.segs = segs;
   return segs;
 }
 function pillAutoWidth() {       // the top pill hugs its content (no empty middle); words in the pill resize it too
@@ -5179,6 +5179,7 @@ window.island = {
     // r57: the same song's lyrics can come again with new timing (Spotify's line lyrics, then Spicy Lyrics' word
     // timing 2 s later, same key, different lines): the big player / deck kept the old lines and lost its place
     S.musicKey = null; S.dkFullKey = null;
+    document.querySelectorAll(".lyr .la, .lyr-p").forEach(el => { el.dataset.li = "~"; });   // r67: the line on screen re-splits with the new timing too
     if (S.mode === "peek" && was !== lyrShown()) { S.peekH = null; setMode("peek"); renderPeek(); }
     if (S.mode === "pill" && was !== lyrShown()) { S.pillH = null; renderPill(); }
     if (S.mode === "music") renderMusic();

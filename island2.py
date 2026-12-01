@@ -7676,7 +7676,7 @@ class Host(QWidget):
             self._sysx = sx
             self.js("sysx", sx)
 
-    SP_VER = 8          # island-bridge.js VER this island expects (older = run "spicetify apply")
+    SP_VER = 9          # island-bridge.js VER this island expects (older = run "spicetify apply"); v9: Spicy word timing wins over line timing
 
     def sp_live(self):
         """Spotify is open with the bridge extension (it posts its position every second)."""
@@ -7859,7 +7859,9 @@ class Host(QWidget):
                                             error=str(j.get("error") or "")[:200] if not items else ""))
         elif j.get("type") == "spicyinfo":         # v8: Spicy Lyrics had no word timing for this song - why
             st = [str(x)[:60] for x in (j.get("stores") or [])[:6]]
-            print(f"lyrics: no Spicy Lyrics timing for {str(j.get('title') or '')[:80]} "
+            got = str(j.get("got") or "")[:90]
+            print(f"lyrics: no Spicy Lyrics word timing for {str(j.get('title') or '')[:80]} "
+                  + (f"[only {got}] " if got else "")
                   + (f"(its caches: {', '.join(st)})" if st else "(no Spicy Lyrics cache in Spotify - is Spicy Lyrics installed?)"))
         elif j.get("type") == "search":
             items = []
