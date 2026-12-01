@@ -5164,6 +5164,30 @@ class Host(QWidget):
         return dict(key=key or f"free-{int(now)}", cat=cat, name=name, t0=now, end=end or now + 8 * 3600, free=free,
                     F=F, B=B, LB=LB, every=every, ph="focus", ph_end=now + F, n=0, paused=None, left=None, done=0)
 
+    def focus_timers_pomo(self, now=None):
+        """r68b: a timer called "focus ..." (the old Focus button, `timer 90 focus`, a voice timer) runs as a Pomodoro
+        session instead: same end for this round, then breaks. All focus timers fold into one session."""
+        ft = [t for t in self.timers if not t.get("sw") and t.get("end") and re.match(r"^focus\b", str(t.get("label") or ""), re.I)]
+        if not ft or (self.pomo and self.pomo.get("free")):
+            return False
+        now = now or time.time()
+        t = min(ft, key=lambda x: x["end"])
+        total = max(60, int(t.get("total") or (t["end"] - now)))
+        sub = re.sub(r"^focus\b\s*", "", str(t.get("label") or ""), flags=re.I).strip()
+        cat = island_study.subject(sub.split()[0]) if sub else None
+        cat = cat if cat in island_study.SUBJ else "FO"
+        name = island_study.SUBJ[cat] if cat in island_study.SUBJ else (sub[:24].capitalize() if sub else "Focus")
+        p = self.pomo_new(cat, name, total / 60)
+        p.update(t0=t["end"] - total, ph_end=t["end"], done=int(max(0, min(total, now - (t["end"] - total)))))
+        self.pomo, self.pomo_key, self.pomo_phase = p, p["key"], "focus"
+        self.timers = [x for x in self.timers if x not in ft]
+        self.push_timers()
+        self.pomo_save()
+        self.js("pomo", self.pomo_js())
+        print(f"focus: the {round(total / 60)} min focus timer is a Pomodoro session now ({name}, "
+              f"{p['B'] // 60} min breaks, a {p['LB'] // 60} min one every {p['every']})")
+        return True
+
     def pomo_live(self, now):
         """A plan block's 50 + 10 session as a phase-by-phase one (from where it is right now)."""
         p = self.pomo
@@ -5275,6 +5299,8 @@ class Host(QWidget):
                 self.pomo, self.pomo_key, self.pomo_phase = dict(lv), lv["key"], lv["ph"]
                 print(f"focus: {lv['name']} session back after the restart ({'paused' if lv.get('paused') else lv['ph']})")
                 self.js("pomo", self.pomo_js())
+        if self.timers and (not self.pomo or not self.pomo.get("free")):
+            self.focus_timers_pomo(now)                          # r68b
         p = self.pomo
         if p and p.get("free"):
             blk_key = p["key"] if now < p["end"] else None
@@ -7096,6 +7122,8 @@ class Host(QWidget):
     def add_timer(self, secs, label=""):
         self.timers.append(dict(id=f"t{int(time.time() * 1000)}", end=time.time() + secs, total=secs, label=label))
         self.push_timers()
+        if label and str(label).lower().startswith("focus"):
+            self.focus_timers_pomo()                             # r68b: "timer 25 focus" = a Pomodoro session
 
     @staticmethod
     def parse_dur(s):
