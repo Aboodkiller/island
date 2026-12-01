@@ -4539,16 +4539,19 @@ function pillAutoWidth() {       // the top pill hugs its content (no empty midd
   if (ly) { ly.classList.remove("two"); ly.style.fontSize = ""; }
   el.classList.remove("tight");
   const mn = el.querySelector(".main"); if (mn) mn.style.minWidth = "";
+  // r67b: a running timer pops out as its own bubble right of the pill (9 + 46 px): the pill leaves it room inside the
+  // island's 780 px window, else the bubble got cut off at the window's edge
+  const MAXW = bubTimer() ? 660 : 740;
   el.style.width = "max-content"; let w = el.offsetWidth;
-  if (w + 10 > 740) { el.classList.add("tight"); w = el.offsetWidth; }
+  if (w + 10 > MAXW) { el.classList.add("tight"); w = el.offsetWidth; }
   el.style.width = "";
   if (mn) {             // "next" + the whole title (up to 150 px) always fit; the song / deadline shorten instead
     const k = mn.querySelector(".k"), t = mn.querySelector(".t");
     mn.style.minWidth = ((k ? Math.ceil(k.getBoundingClientRect().width) + 8 : 0) + (t ? Math.min(t.scrollWidth, 150) : 0) + 2) + "px";
   }
-  const want = Math.max(360, Math.min(740, w + 10)), cur = S.pillNat || 0;
+  const want = Math.max(360, Math.min(MAXW, w + 10)), cur = S.pillNat || 0;
   if (want > cur || cur - want > 12) { S.pillNat = want; setMode("pill"); }     // grow at once, shrink only when it's worth it
-  if (ly && w > 740) { clearTimeout(S.fitT); S.fitT = setTimeout(() => { if (ly.isConnected) fitLyric(ly); }, 650); }
+  if (ly && w > MAXW) { clearTimeout(S.fitT); S.fitT = setTimeout(() => { if (ly.isConnected) fitLyric(ly); }, 650); }
 }
 function lyrFit(el) { if (el.classList.contains("lyrbig")) pillAutoWidth(); }
 function syncLyrics(force) {
