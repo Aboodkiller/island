@@ -8595,6 +8595,91 @@ def render_level():
     return lvl, why
 
 
+DXGI_PROBE = r'''
+import ctypes, json
+from ctypes import wintypes
+class LUID(ctypes.Structure):
+    _fields_ = [("Low", wintypes.DWORD), ("High", wintypes.LONG)]
+class DESC1(ctypes.Structure):
+    _fields_ = [("Description", ctypes.c_wchar * 128), ("VendorId", wintypes.UINT), ("DeviceId", wintypes.UINT),
+                ("SubSysId", wintypes.UINT), ("Revision", wintypes.UINT), ("DedicatedVideoMemory", ctypes.c_size_t),
+                ("DedicatedSystemMemory", ctypes.c_size_t), ("SharedSystemMemory", ctypes.c_size_t),
+                ("AdapterLuid", LUID), ("Flags", wintypes.UINT)]
+class GUID(ctypes.Structure):
+    _fields_ = [("D1", wintypes.DWORD), ("D2", wintypes.WORD), ("D3", wintypes.WORD), ("D4", ctypes.c_ubyte * 8)]
+class ODESC(ctypes.Structure):
+    _fields_ = [("DeviceName", ctypes.c_wchar * 32), ("Rect", wintypes.RECT), ("Attached", wintypes.BOOL),
+                ("Rotation", wintypes.UINT), ("Monitor", ctypes.c_void_p)]
+PP = ctypes.POINTER(ctypes.c_void_p)
+def method(obj, idx, *argt):
+    fn = ctypes.cast(obj, ctypes.POINTER(PP))[0][idx]
+    return ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, *argt)(fn)
+def release(obj):
+    fn = ctypes.cast(obj, ctypes.POINTER(PP))[0][2]
+    ctypes.WINFUNCTYPE(wintypes.ULONG, ctypes.c_void_p)(fn)(obj)
+iid = GUID(0x770AAE78, 0xF26F, 0x4DBA, (ctypes.c_ubyte * 8)(0xA8, 0x29, 0x25, 0x3C, 0x83, 0xD1, 0xB3, 0x87))
+fac = ctypes.c_void_p()
+assert ctypes.WinDLL("dxgi").CreateDXGIFactory1(ctypes.byref(iid), ctypes.byref(fac)) == 0 and fac
+ads = []
+for i in range(8):
+    ad = ctypes.c_void_p()
+    if method(fac, 12, wintypes.UINT, PP)(fac, i, ctypes.byref(ad)) != 0 or not ad:
+        break
+    d = DESC1()
+    if method(ad, 10, ctypes.POINTER(DESC1))(ad, ctypes.byref(d)) == 0:
+        outs, rects = 0, []
+        while outs < 8:
+            o = ctypes.c_void_p()
+            if method(ad, 7, wintypes.UINT, PP)(ad, outs, ctypes.byref(o)) != 0 or not o:
+                break
+            od = ODESC()
+            if method(o, 7, ctypes.POINTER(ODESC))(o, ctypes.byref(od)) == 0:
+                r = od.Rect
+                rects.append(f"{r.right - r.left}x{r.bottom - r.top}@{r.left},{r.top}")
+            release(o)
+            outs += 1
+        ads.append([i, d.Description.strip(), outs, bool(d.Flags & 2), int(d.DedicatedVideoMemory), rects])
+    release(ad)
+release(fac)
+print(json.dumps(ads))
+'''
+
+
+def gpu_match():
+    """r69: draw on the GPU that drives the screens. With the laptop's GPU switch on "Ultimate" the NVIDIA card drives every
+    screen, but Windows still lists the Intel chip first for this app (power saving), so Qt and Chromium drew the island on the
+    Intel chip and every frame had to be copied across to the NVIDIA card: the see-through windows flickered. If the first GPU
+    drives no screen, QT_D3D_ADAPTER_INDEX points Qt at the one that does (Qt WebEngine hands that GPU to Chromium too);
+    if the screens are split across both GPUs, the dedicated one draws.
+    The GPU list comes from a child process (same pythonw.exe, so the same order), so a bad driver can't take the island down.
+    Returns a line for the log. `--no-gpu-match` turns it off."""
+    if sys.platform != "win32" or "--no-gpu-match" in sys.argv or os.environ.get("QT_D3D_ADAPTER_INDEX"):
+        return ""
+    import subprocess
+    r = subprocess.run([sys.executable, "-I", "-c", DXGI_PROBE], capture_output=True, text=True, timeout=8,
+                       creationflags=0x08000000)                # CREATE_NO_WINDOW
+    try:
+        ads = json.loads((r.stdout or "").strip().splitlines()[-1])
+    except Exception:
+        return f"gpu: couldn't list the GPUs (exit {r.returncode}: {(r.stderr or '').strip()[-160:]})"
+    hw = [a for a in ads if not a[3]]
+    if not hw:
+        return ""
+    lst = ", ".join(f"{a[0]} {a[1]} ({' '.join(a[5]) if len(a) > 5 and a[5] else f'{a[2]} screens' if a[2] else 'no screen'})" for a in hw)
+    scr = [a for a in hw if a[2]]
+    if not scr:
+        return f"gpu: {lst} -> drawing on {hw[0][1]}"
+    # r69b: screens split across the two GPUs (Armoury Crate "Ultimate": the laptop panel on the NVIDIA, the monitor still on
+    # the Intel): draw on the dedicated one. NVIDIA draws -> Intel shows is the path hybrid graphics is built for; the other
+    # way round (Intel drawing for a screen on the NVIDIA) made the island blink while the dashboard + the record ran.
+    tgt = max(scr, key=lambda a: a[4] if len(a) > 4 else 0) if len(scr) > 1 else scr[0]
+    if tgt[0] == hw[0][0]:
+        return f"gpu: {lst} -> drawing on {tgt[1]}"
+    os.environ["QT_D3D_ADAPTER_INDEX"] = str(tgt[0])
+    why = "the screens are split across the GPUs" if len(scr) > 1 else f"{hw[0][1]} drives no screen"
+    return f"gpu: {lst} -> {why}, drawing on {tgt[1]} instead of {hw[0][1]}"
+
+
 def main():
     global NO_CT
     if (WIN and not feats.under_watchdog() and os.path.exists(WATCHDOG_FILE)
@@ -8633,6 +8718,13 @@ def main():
     elif lvl == 1:
         os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] += " --disable-gpu-rasterization"
     print(f"render: level {lvl} ({['GPU', 'GPU compositing, CPU raster', 'software'][min(lvl, 2)]}){why}")
+    if lvl < 2 and "--software" not in sys.argv and "--gl" not in sys.argv:
+        try:
+            gm = gpu_match()
+            if gm:
+                print(gm)
+        except Exception as e:
+            print("gpu: match failed:", e)
     print("qtfix:", QTFIX)
     QApplication.setAttribute(Qt.AA_ShareOpenGLContexts)
     app = QApplication(sys.argv)
