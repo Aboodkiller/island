@@ -209,7 +209,7 @@ begin
   RbBal.Top := Y + ScaleY(21);
   RbFull.Top := Y + ScaleY(42);
   Feats.Top := Y + ScaleY(68);
-  Feats.Height := ScaleY(17) * {#FEAT_N} + ScaleY(8);          { just the rows, no empty box under them }
+  Feats.Height := ScaleY(19) * {#FEAT_N} + ScaleY(8);          { just the rows, no empty box under them }
   if Feats.Top + Feats.Height > LightPage.SurfaceHeight - ScaleY(28) then
     Feats.Height := LightPage.SurfaceHeight - ScaleY(28) - Feats.Top;
   LbTotal.Top := Feats.Top + Feats.Height + ScaleY(10);

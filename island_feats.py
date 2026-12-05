@@ -177,7 +177,7 @@ FEATURES = [
     dict(id="artbg", t="Album cover backdrop", d="the song's cover, blurred behind the island", mb=25,
          on=dict(artbg=True), off=dict(artbg=False)),
     dict(id="lyrics", t="Lyrics", d="synced lyrics for the song that's playing", mb=15, on=dict(lyrics="pill"), off=dict(lyrics="off")),
-    dict(id="look", t="Animations and glow", d="springy motion, rolling numbers, the glow near the mouse", mb=10,
+    dict(id="look", t="Animations and glow", d="springy motion, rolling numbers, mouse glow", mb=10,
          on=dict(motion="springy", glow=True, digits=True, rim=True, squig=True),
          off=dict(motion="calm", glow=False, breathe=False, digits=False, rim=False, squig=False)),
     dict(id="buddy", t="Island buddy", d="the little orb that reacts to you", mb=5, on=dict(buddy="orb"), off=dict(buddy="off")),

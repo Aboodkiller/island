@@ -11,7 +11,7 @@ begin
   L.AddCheckBox('Live music bars: bars that move with your music', '+25 MB', 0, True, True, False, False, nil);
   L.AddCheckBox('Album cover backdrop: the song''s cover, blurred behind the island', '+25 MB', 0, True, True, False, False, nil);
   L.AddCheckBox('Lyrics: synced lyrics for the song that''s playing', '+15 MB', 0, True, True, False, False, nil);
-  L.AddCheckBox('Animations and glow: springy motion, rolling numbers, the glow near the mouse', '+10 MB', 0, True, True, False, False, nil);
+  L.AddCheckBox('Animations and glow: springy motion, rolling numbers, mouse glow', '+10 MB', 0, True, True, False, False, nil);
   L.AddCheckBox('Island buddy: the little orb that reacts to you', '+5 MB', 0, True, True, False, False, nil);
   L.AddCheckBox('Screen time: time per app, per day (never leaves the PC)', '+5 MB', 0, True, True, False, False, nil);
   L.AddCheckBox('Clipboard history: what you copied, searchable', '+5 MB', 0, True, True, False, False, nil);
