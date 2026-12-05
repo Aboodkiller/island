@@ -52,3 +52,8 @@ begin
     9: if IsOn then Result := '"heatmap": true' else Result := '"heatmap": false';
   end;
 end;
+
+function TeryJson(): String;
+begin
+  Result := '"prayer": false, "adhkar": false, "brief": false, "recap": false, "bedtime": "off", "stretch": false, "checkin": false, "guard": false, "next_nudge": false, "block": false, "heatmap": false, "welcomed": true';
+end;

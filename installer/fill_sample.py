@@ -13,6 +13,9 @@ import island_setup as S                     # noqa: E402
 if "--open" in sys.argv:
     print("open", S.ipc([{"do": "open"}]))
     sys.exit(0)
+if "--dash" in sys.argv:
+    print("dash", S.ipc([{"do": "dash"}]))
+    sys.exit(0)
 home = S.Home(D)
 every = [str(i) for i in range(7)]
 exam = (dt.date.today() + dt.timedelta(days=40)).isoformat()

@@ -1141,6 +1141,22 @@ body.deck .layer{transition:none;filter:none;transform:none}
 .dk-col{min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:14px;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .dk-col::-webkit-scrollbar{display:none}
 .dk-card{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);border-radius:26px;padding:12px}
+/* r76: Tery */
+.tery-h{gap:14px;align-items:center;margin-bottom:4px}
+.tclock{font:750 40px/1 var(--mono);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.tclock .ap{font-size:14px;margin-left:3px;letter-spacing:0;color:var(--mut)}
+.ttm{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.tbig{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:14px;background:rgba(167,139,250,.14);color:#e6defe;cursor:pointer;font-size:14px}
+.tbig b{font:700 18px var(--mono);font-variant-numeric:tabular-nums}.tbig i{font-style:normal;color:var(--mut);font-size:12px}
+.tbig.arm{background:rgba(251,113,133,.18);color:#fecdd3}
+.tpre{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.tpre span{display:flex;flex-direction:column;align-items:center;padding:9px 0 7px;border-radius:13px;background:rgba(255,255,255,.05);cursor:pointer;font:700 17px var(--mono);transition:background .2s}
+.tpre span:hover{background:rgba(167,139,250,.18)}.tpre small{font:500 10px var(--mono);color:var(--mut);margin-top:1px}
+.tpre2{display:flex;gap:8px;margin-top:8px}.tpre2 .sbig{flex:1;justify-content:center}
+.dclk{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:28px 26px;min-height:340px;container-type:inline-size}
+.dclk-t{font:800 clamp(56px,31cqw,210px)/.9 var(--mono);letter-spacing:-.06em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dclk-d{font-size:clamp(18px,1.6vw,26px);font-weight:650;margin-top:16px;color:#e8e9f3}
+.dclk-w{font-size:clamp(15px,1.2vw,19px);color:var(--mut);margin-top:6px}
 .dk-h{display:flex;align-items:center;justify-content:space-between;font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:750;color:var(--mut);padding:4px 6px 12px}
 /* music */
 .dmusic.dkm{flex:1 0 auto;min-height:340px;padding:24px;gap:14px;border-radius:30px}
@@ -2548,11 +2564,14 @@ function clockHTML(key, ap) {
 }
 const GEAR = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`;
 const BELL = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>`;
-const TABS = [["Today","Today"],["Study","Study"],["Body","Body"],["System","System"],["Alerts",BELL],["Settings",GEAR]];
+const TABS = [["Music","Music"],["Today","Today"],["Study","Study"],["Body","Body"],["System","System"],["Alerts",BELL],["Settings",GEAR]];
 function simpleOn() { return !!(S.settings && S.settings.values && S.settings.values.simple); }
+/* r76: Tery = the player, a clock, timers and the dashboard; no planner */
+function teryOn() { return !!((S.settings && S.settings.values && S.settings.values.profile === "tery") || (S.data && S.data.profile === "tery")); }
 function tabsNow() {              // System only in dev mode; simple mode also hides empty tabs
   const dev = !!(S.settings && S.settings.values && S.settings.values.dev), d = S.data || {};
-  return TABS.filter(([t]) => t === "System" ? dev : !simpleOn() ? true : t === "Study" ? !!d.study : t === "Body" ? !!d.body : true);
+  if (teryOn()) return TABS.filter(([t]) => t === "Music" || t === "Alerts" || t === "Settings" || (t === "System" && dev));
+  return TABS.filter(([t]) => t === "Music" ? false : t === "System" ? dev : !simpleOn() ? true : t === "Study" ? !!d.study : t === "Body" ? !!d.body : true);
 }
 const ago = m => m < 60 ? m + "m" : m < 2880 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d";
 const $ = id => document.getElementById(id);
@@ -2903,7 +2922,7 @@ function renderPill() {
   } else if (!side) {
     const pm = cur ? pomoNow() : null;
     const lead = it ? ring(30, pm ? pm.frac : cur ? cur.frac : 0, pm ? pm.col : c, 2.6, `<span style="font-size:12px;color:${pm ? pm.col : c};display:grid">${pm && pm.phase === "break" ? "☕" : gly(it.cat, 14)}</span>`)
-                    : ring(30, 1, "var(--ok)", 2.6, `<span style="color:var(--ok)">✓</span>`);
+                    : teryOn() ? `<span style="display:grid;color:var(--mut)">${hico(mediaOn() ? "music" : "cal", 16)}</span>` : ring(30, 1, "var(--ok)", 2.6, `<span style="color:var(--ok)">✓</span>`);
     const LM = lyrShown() && S.settings && S.settings.values.lyrics === "pill";   // "Card + pill": words in the pill
     if (S.mode === "pill" && LM !== S.lmWas) { S.lmWas = LM; setTimeout(() => S.mode === "pill" && setMode("pill"), 0); }
     h += `<div class="pill-top ${LM ? "lm" : ""}" style="height:100%;--c:${c}">${lead}`;
@@ -2913,7 +2932,8 @@ function renderPill() {
       h += `<span class="t ell" style="max-width:${LM ? 120 : mediaOn() ? 190 : 280}px">${esc(shortT(it.title))}</span>`;
       if (LM) h += `<span class="cd2" style="color:${cur ? c : "var(--mut)"}">${roll("cd", fmt(cur ? cur.left : it.until))}</span>`;
       h += `</div>`;
-    } else h += `<div class="main"><span class="t">All clear</span></div>`;
+    } else if (teryOn()) { if (!mediaOn()) h += `<div class="main"><span class="t">${new Date().toLocaleDateString("en-GB", {weekday: "long"})}</span><span class="pc-sub" style="color:var(--mut)">${new Date().toLocaleDateString("en-GB", {day: "numeric", month: "long"})}</span></div>`; }
+    else h += `<div class="main"><span class="t">All clear</span></div>`;
     if (mediaOn()) {
       h += `<div class="sep"></div><div class="mini-media ${LM ? "wide" : ""} ${m.playing?"playing":""}" data-a="music" style="cursor:pointer;--glowc:${S.glowc||"#1ed760"}">
               <div class="art" style="width:22px;height:22px;border-radius:6px;${m.art?"background-image:var(--art)":""}"></div>
@@ -2938,7 +2958,7 @@ function renderPill() {
       h += ring(40, cur ? cur.frac : 0, c, 3, `<span style="font-size:15px;color:${c};display:grid">${gly(it.cat, 18)}</span>`);
       h += `<span class="cd" style="color:${cur?c:"var(--fg)"}">${roll("cds", fmt(cur ? cur.left : it.until).replace(" ",""))}</span>`;
       h += `<span class="lbl">${cur ? "left" : T(it.time||"")}</span>`;
-    } else h += ring(40, 1, "var(--ok)", 3, `<span style="color:var(--ok)">✓</span>`) + `<span class="lbl">clear</span>`;
+    } else if (!teryOn()) h += ring(40, 1, "var(--ok)", 3, `<span style="color:var(--ok)">✓</span>`) + `<span class="lbl">clear</span>`;
     h += `<div class="hr"></div>`;
     if (mediaOn()) h += `<div class="col ${m.playing?"playing":""}" style="align-items:center;gap:6px;--glowc:${S.glowc||"#1ed760"}"><div class="art" style="width:34px;height:34px;${m.art?"background-image:var(--art)":""}"></div><div class="eq"><i></i><i></i><i></i><i></i></div></div><div class="hr"></div>`;
     if (d && d.water.goal) h += `<span class="ico" style="flex-direction:column;gap:2px;color:#22d3ee">${I.drop("#22d3ee", 14, d.water.ml / d.water.goal)}${lit(d.water.ml)}</span>`;
@@ -2958,7 +2978,7 @@ function renderPill() {
 function pillClean(d, cur, it, m, c) {
   const pm = cur ? pomoNow() : null, col = pm ? pm.col : c, late = d && d.late ? d.late : 0;
   const lead = it ? ring(32, pm ? pm.frac : cur ? cur.frac : 0, col, 2.6, `<span style="font-size:12px;color:${col};display:grid">${pm && pm.phase === "break" ? "☕" : gly(it.cat, 14)}</span>`)
-                  : ring(32, 1, "var(--ok)", 2.6, `<span style="color:var(--ok)">✓</span>`);
+                  : teryOn() ? `<span style="display:grid;color:var(--mut)">${hico(mediaOn() ? "music" : "cal", 17)}</span>` : ring(32, 1, "var(--ok)", 2.6, `<span style="color:var(--ok)">✓</span>`);
   let h = `<div class="pill-top pc" style="height:100%;--c:${c}"><span class="pc-lead" title="${late ? late + " late today" : ""}">${lead}${late ? `<i class="pc-late">${late}</i>` : ""}</span>`;
   if (it) {
     const leave = !cur && it.cat === "T" && /uni/i.test(it.title || "") && it.until <= 30;
@@ -2966,7 +2986,8 @@ function pillClean(d, cur, it, m, c) {
       : cur ? roll("cd", fmt(cur.left)) + " left" : (leave ? "leave in " : "in ") + roll("cd", fmt(it.until));
     const sc = pm ? pm.col : cur ? c : leave ? (it.until <= 10 ? "var(--bad)" : "#f59e0b") : "var(--mut)";
     h += `<div class="main"><span class="t ell" style="max-width:${mediaOn() ? 170 : 250}px">${esc(shortT(it.title))}</span><span class="pc-sub" style="color:${sc}">${sub}</span></div>`;
-  } else h += `<div class="main"><span class="t">All clear</span><span class="pc-sub" style="color:var(--mut)">nothing left today</span></div>`;
+  } else if (teryOn()) { if (!mediaOn()) h += `<div class="main"><span class="t">${new Date().toLocaleDateString("en-GB", {weekday: "long"})}</span><span class="pc-sub" style="color:var(--mut)">${new Date().toLocaleDateString("en-GB", {day: "numeric", month: "long"})}</span></div>`; }          // r76 Tery: the date, or just the song
+  else h += `<div class="main"><span class="t">All clear</span><span class="pc-sub" style="color:var(--mut)">nothing left today</span></div>`;
   if (mediaOn()) h += `<div class="mini-media pc-m ${m.playing ? "playing" : ""}" data-a="music" style="cursor:pointer;--glowc:${S.glowc || "#1ed760"}">
       <div class="art" style="width:26px;height:26px;border-radius:7px;${m.art ? "background-image:var(--art)" : ""}"><div class="eq"><i></i><i></i><i></i><i></i></div></div>
       <span class="ell lyr-p">${esc(m.title)}</span></div>`;
@@ -3650,11 +3671,11 @@ function renderPanel(force) {
   if (force || !$("pb")) {
     lastPanel = {};
     $("L-panel").innerHTML = `<div class="panel"><div class="ph" id="ph"></div><div class="pb" id="pb">
-      <div class="pane" id="p-Today"></div><div class="pane" id="p-Study"></div><div class="pane" id="p-Body"></div><div class="pane" id="p-System"></div><div class="pane" id="p-Alerts"></div><div class="pane" id="p-Settings"></div></div></div>`;
+      <div class="pane" id="p-Music"></div><div class="pane" id="p-Today"></div><div class="pane" id="p-Study"></div><div class="pane" id="p-Body"></div><div class="pane" id="p-System"></div><div class="pane" id="p-Alerts"></div><div class="pane" id="p-Settings"></div></div></div>`;
     if (slRO) { slRO.disconnect(); slRO.observe($("ph")); }   // the panel is still growing: re-place the tab highlight as it does
   }
   const d = S.data, day = d.view, simple = simpleOn();
-  if (!tabsNow().some(([t]) => t === S.tab)) S.tab = "Today";
+  if (!tabsNow().some(([t]) => t === S.tab)) S.tab = tabsNow()[0][0];
   let h = `<div class="row"><span class="t" style="font-size:13.5px">${esc(day.label)}</span>
       <span class="mut" style="font-size:12px">${T(new Date().toTimeString().slice(0,5))}</span><div class="sp"></div>
       ${S.wx ? `<span class="mut" style="font-size:12px;margin-right:6px">${S.wx.icon} ${Math.round(S.wx.t)}° ${esc(S.wx.city||"")}</span>` : ""}
@@ -3664,6 +3685,7 @@ function renderPanel(force) {
       ${simple && !d.gym ? "" : `<div class="col" style="align-items:center;gap:1px"><span class="ico" style="color:#ff7a4d">${I.dumb()}${d.gym}</span><span class="dim" style="font-size:10px">gym</span></div>`}
       <span title="${day.pct}% of ${day.offset ? "that day" : "today"} done" style="display:inline-flex">${ring(50, day.pct/100, day.pct>=100?"#4ade80":"#a78bfa", 4.5, `<span style="font-size:12px">${day.pct}%</span>`)}</span></div>
     <div class="tabs" id="tabs"><div class="slider" id="slider"></div>${tabsNow().map(([t,l])=>`<div data-a="tab" data-v="${t}" class="${t===S.tab?"on":""} ${t==="Settings"||t==="Alerts"?"gear":""}" title="${t === "Alerts" ? "Notification history" : t}">${l}${t === "Study" && S.cards && S.cards.n ? `<i class="tbadge">${S.cards.n}</i>` : ""}</div>`).join("")}</div>`;
+  if (teryOn()) h = teryHead() + h.slice(h.indexOf('<div class="tabs" id="tabs">'));
   setSection("ph", h);
   moveSlider();
   for (const [t] of TABS) $("p-"+t).classList.toggle("on", t === S.tab);
@@ -3672,6 +3694,7 @@ function renderPanel(force) {
     if (pe) { pe.classList.remove("enter"); void pe.offsetWidth; pe.classList.add("enter");
       clearTimeout(S.paneTO); S.paneTO = setTimeout(() => pe.classList.remove("enter"), 1000); }
   }
+  setSection("p-Music", teryOn() ? paneMusic() : "");
   setSection("p-Today", paneToday());
   setSection("p-Study", paneStudy());
   setSection("p-Body", paneBody());
@@ -3875,6 +3898,30 @@ function todaySimple() {
   if (chips.length) h += `<div class="ochips">${chips.join("")}</div>`;
   h += `<div class="smore" data-a="td_all">Whole day<span>${MORE_I}</span></div>`;
   return h;
+}
+function teryHead() {
+  const d = new Date();
+  return `<div class="row tery-h"><div class="tclock" id="tclock">${clockHTML("tclk", true)}</div>
+    <div class="col" style="gap:1px;min-width:0"><span class="t" style="font-size:14px">${d.toLocaleDateString("en-GB", {weekday: "long"})}</span>
+      <span class="mut" style="font-size:12px">${d.toLocaleDateString("en-GB", {day: "numeric", month: "long"})}${S.wx ? ` · ${S.wx.icon} ${Math.round(S.wx.t)}°` : ""}</span></div>
+    <div class="sp"></div><span class="sbig" data-a="im" data-v="dash_toggle" title="The big dashboard: clock, music, timers, volume (Esc closes it)">${hico("expand", 15)}Dashboard</span></div>`;
+}
+function paneMusic() {
+  const T = (S.timers || []).filter(t => !t.mock);
+  let h = mediaCard(true);
+  h += `<div class="sec"><span>Timers</span><span>${T.length ? "click one twice to stop it" : "one click starts it"}</span></div>`;
+  if (T.length) h += `<div class="ttm">${T.map(t => { const arm = S.tArm === t.id && Date.now() < S.tArmUntil;
+    return `<span class="tbig ${arm ? "arm" : ""}" data-a="ttmr" data-v="${esc(t.id)}">${arm ? "✕ stop" : `${hico(t.sw ? "sw" : "timer", 16)}<b class="tmr-t" data-end="${t.end || ""}" data-start="${t.sw ? t.start : ""}">${tmrText(t)}</b>${t.label ? `<i>${esc(t.label)}</i>` : ""}`}</span>`; }).join("")}</div>`;
+  h += `<div class="tpre">${[5, 10, 15, 25, 45, 60].map(m => `<span data-a="cmd" data-v="timer ${m}">${m}<small>min</small></span>`).join("")}</div>
+    <div class="tpre2"><span class="sbig ok" data-a="cmd" data-v="focus 25">${hico("target", 15)}Focus 25 + breaks</span><span class="sbig" data-a="cmd" data-v="stopwatch">${hico("sw", 15)}Stopwatch</span></div>`;
+  return h;
+}
+setInterval(() => { const c = document.getElementById("tclock"); if (c && S.mode === "panel") { const x = clockHTML("tclk", true); if (c.innerHTML !== x) c.innerHTML = x; } }, 5000);
+function dashClock() {           // r76: Tery's dashboard: a big clock where the day plan was
+  const d = new Date();
+  return `<div class="dk-card dclk"><div class="dclk-t" data-fcclock></div>
+    <div class="dclk-d">${d.toLocaleDateString("en-GB", {weekday: "long", day: "numeric", month: "long"})}</div>
+    ${S.wx ? `<div class="dclk-w">${S.wx.icon} ${Math.round(S.wx.t)}° ${esc(S.wx.city || "")}</div>` : ""}</div>`;
 }
 function paneToday() {
   if (!devOn() && !S.tdAll && S.data.view.offset === 0) return todaySimple();
@@ -5103,7 +5150,7 @@ function renderIMenu() {
   const here = scr.findIndex(x => x.here), dash = scr.findIndex(x => x.dash);
   let h = `<div class="imenu">
     <div class="imtop"><b>Quick settings</b><span class="imx" data-a="im" data-v="close" title="Close (Esc)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></div>
-    <div class="imh">${big("panel", "isl", "Panel")}${big("settings", GEAR.replace('width="15" height="15"', 'width="20" height="20"'), "Settings")}${big("cmd", "search", "Command")}${big("voice", "mic", d.listening ? "Stop" : "Voice", d.listening)}</div>
+    <div class="imh">${big("panel", "isl", "Panel")}${big("settings", GEAR.replace('width="15" height="15"', 'width="20" height="20"'), "Settings")}${big("cmd", "search", "Command")}${teryOn() ? big("dash_toggle", "expand", "Dashboard") : big("voice", "mic", d.listening ? "Stop" : "Voice", d.listening)}</div>
     <div class="imr"><span>Position</span>${seg("dock", [["top", "Top"], ["left", "Left"], ["right", "Right"]], d.dock)}</div>`;
   if (scr.length > 1) {
     h += `<div class="imr"><span>Screen</span>${seg("screen", scr.map(x => [x.i, `${x.i + 1}${x.main ? `<i class="mn" title="main"></i>` : ""}`]), here)}</div>`;
@@ -6067,6 +6114,11 @@ isl.addEventListener("click", e => {
     S.mview = S.lastMview = "full"; send("mview", "full"); setMode("music"); renderMusic(); return; }                    // the resize grip (handled by its pointer events)
   if (name === "mstyle") { S.mstyle = S.mstyle === "vinyl" ? "lyrics" : "vinyl"; try { localStorage.setItem("isl_mstyle", S.mstyle); } catch (e) {} S.musicKey = null; renderMusic(); return; }
   if (name === "hud_act") { send("hud_act", v); clearTimeout(S.hudT); S.hudT = setTimeout(hudDone, 60); return; }
+  if (name === "ttmr") {                     // r76: a timer in Tery's panel: click twice to stop
+    if (S.tArm === v && Date.now() < S.tArmUntil) { S.tArm = null; send("timer_cancel", v); }
+    else { S.tArm = v; S.tArmUntil = Date.now() + 2500; setTimeout(() => renderPanel(false), 2600); }
+    renderPanel(false); return;
+  }
   if (name === "tmr") {
     if (S.tArm === v && Date.now() < S.tArmUntil) { S.tArm = null; send("timer_cancel", v); }
     else { S.tArm = v; S.tArmUntil = Date.now() + 2500; setTimeout(() => { S.pillH = null; renderPill(); }, 2600); }
@@ -6120,6 +6172,9 @@ window.addEventListener("resize", () => { setMode(S.mode); });
 /* ====================================================================== deck: the board on your phone / tablet (island_dev.py serves it) */
 const DK_TILES0 = [{t: "Mic", c: "@mic"}, {t: "+250 ml", c: "water 250"}, {t: "+500 ml", c: "water 500"},
                    {t: "Timer 10", c: "timer 10"}, {t: "Stopwatch", c: "stopwatch"}, {t: "Like song", c: "@like"}];
+const DK_TILES_TERY = [{t: "Mic", c: "@mic"}, {t: "Timer 5", c: "timer 5"}, {t: "Timer 25", c: "timer 25"},
+                   {t: "Stopwatch", c: "stopwatch"}, {t: "Like song", c: "@like"}, {t: "Lock PC", c: "lock"}];
+const dkTiles0 = () => teryOn() ? DK_TILES_TERY : DK_TILES0;
 function deckPost(name, arg) {
   fetch("/api/do" + location.search, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({name, arg})})
     .then(r => { if (!r.ok) throw new Error(r.status); }).catch(() => deckLive(false));
@@ -6154,7 +6209,7 @@ function deckHead() {
     ${S.game ? `<div class="dk-chip game">${hico("game", 18)}${esc(S.game.name)}<span class="mut">${fmt((Date.now() - S.game.since) / 60000)}${S.sysx && S.sysx.ping != null ? " · " + S.sysx.ping + " ms" : ""}</span></div>` : ""}
     ${P ? `<div class="dk-chip dk-pr"><span style="color:#5eead4;display:grid">${hico("moon", 17)}</span>${esc(P.n)}<span class="mut">${fmt((P.at - Date.now()) / 60000)}</span></div>` : ""}
     ${S.wx ? `<div class="dk-chip dk-wxc"><span style="font-size:19px">${S.wx.icon}</span>${Math.round(S.wx.t)}°</div>` : ""}
-    ${ring(50, d.view.pct / 100, d.view.pct >= 100 ? "#4ade80" : "#a78bfa", 4.5, `<span style="font-size:12px">${d.view.pct}%</span>`)}
+    ${teryOn() ? "" : ring(50, d.view.pct / 100, d.view.pct >= 100 ? "#4ade80" : "#a78bfa", 4.5, `<span style="font-size:12px">${d.view.pct}%</span>`)}
     <span class="dk-live ${S.dkLive === false ? "off" : ""}" title="Connection to your PC"></span>${DASHW ? `<span class="dk-x" data-a="dash_close" title="Close the dashboard"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span>` : ""}`;
 }
 function deckMusic() {
@@ -6188,7 +6243,7 @@ function deckMix() {
   return `<div class="dk-card">${head(duck || (s.apps.length ? "slide · tap icon to mute" : "only the PC is playing"))}${deckScenes()}${h}</div>`;
 }
 function deckTiles() {
-  const T = S.dkTiles || DK_TILES0, mic = deckMic(), w = S.data && S.data.water;
+  const T = S.dkTiles || dkTiles0(), mic = deckMic(), w = S.data && S.data.water;
   return `<div class="dk-tiles">${T.map((t, i) => {
     const [ic, c] = tileLook(t.c), isMic = t.c === "@mic", isLike = t.c === "@like";
     const on = isMic ? mic === true : isLike ? !!mx().liked : false;
@@ -6229,7 +6284,7 @@ function renderDeck() {
     if (S.libOpen) deckLibRender();
   }
   dashSet("dk-head", deckHead());
-  dashSet("dk-a", paneToday());
+  dashSet("dk-a", teryOn() && DASHW ? dashClock() : paneToday());
   dashSet("dk-music", deckMusic());
   dashSet("dk-tm", deckTimer());
   if (!S.dkDrag) dashSet("dk-mix", deckMix());           // never swap the slider out from under your finger
@@ -6253,7 +6308,7 @@ function deckVol(key, v) {
   });
 }
 function deckTile(i, el) {
-  const t = (S.dkTiles || DK_TILES0)[i]; if (!t) return;
+  const t = (S.dkTiles || dkTiles0())[i]; if (!t) return;
   if (el) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
   try { navigator.vibrate && navigator.vibrate(12); } catch (e) {}
   if (t.c === "@mic") { if (S.micMute != null) S.micMute = !S.micMute; send("mic_toggle"); renderAll(); return; }
@@ -6267,7 +6322,7 @@ function deckAddTile() {
   if (!c || !c.trim()) return;
   const t = prompt("Button name", c.trim().replace(/^open\s+/i, "").slice(0, 18));
   if (t == null) return;
-  const T = (S.dkTiles || DK_TILES0).slice(); T.push({t: (t.trim() || c.trim()).slice(0, 22), c: c.trim().slice(0, 140)});
+  const T = (S.dkTiles || dkTiles0()).slice(); T.push({t: (t.trim() || c.trim()).slice(0, 22), c: c.trim().slice(0, 140)});
   S.dkTiles = T; renderAll(); send("deck_tiles", T);
 }
 async function deckAwake() {
@@ -6603,8 +6658,8 @@ function deckTools() {
   if (DASHW) return deckToolsPC();       // r65b: one small card on the PC
   const idle = deckIdleOn(), wake = S.dkWake ? "on" : S.dkVid ? "on (keep-awake video)" : "turns on at your first tap";
   return `<div class="dk-card"><div class="dk-h"><span>Command</span><span>same as the PC's command bar</span></div>
-      <div class="dk-in"><input id="dkcmd" placeholder="water 330 · timer 5 · open spotify …" enterkeyhint="send" autocomplete="off" autocapitalize="off" spellcheck="false" style="font-size:16px"><span class="go" data-a="dk_run">Go</span></div>
-      <div class="dk-hints">${["water 250", "timer 25", "stopwatch", "v 30", "note ", "open "].map(x => `<span data-a="dk_hint" data-v="${esc(x)}">${esc(x.trim())}${x.endsWith(" ") ? "…" : ""}</span>`).join("")}</div></div>
+      <div class="dk-in"><input id="dkcmd" placeholder="${teryOn() ? "timer 5 · v 30 · open spotify" : "water 330 · timer 5 · open spotify"} …" enterkeyhint="send" autocomplete="off" autocapitalize="off" spellcheck="false" style="font-size:16px"><span class="go" data-a="dk_run">Go</span></div>
+      <div class="dk-hints">${(teryOn() ? ["timer 25", "stopwatch", "v 30", "lock", "note ", "open "] : ["water 250", "timer 25", "stopwatch", "v 30", "note ", "open "]).map(x => `<span data-a="dk_hint" data-v="${esc(x)}">${esc(x.trim())}${x.endsWith(" ") ? "…" : ""}</span>`).join("")}</div></div>
     ${DASHW ? "" : `<div class="dk-card" data-keep="dkclip"><div class="dk-h"><span>Clipboard</span><span>phone ⇄ PC</span></div>
       <div class="dk-in"><textarea id="dkclip" placeholder="Type or paste here, then send it to the PC" style="font-size:16px"></textarea><span class="go" data-a="dk_clipsend" style="height:64px">PC</span></div>
       <div class="dk-row"><div class="col"><span class="t">From the PC</span><span class="dk-sub">its last copies · tap one to copy it here</span></div><span class="dk-btn" data-a="dk_clipget">Show</span></div>
@@ -6744,7 +6799,7 @@ function deckInit() {
     }, 650); }
     const t = e.target.closest(".dkt[data-a='dk_tile']");
     if (t) { clearTimeout(S.dkHoldT); S.dkHoldT = setTimeout(() => {                       // hold a button: remove it
-      const i = +t.dataset.v, T = (S.dkTiles || DK_TILES0).slice(), x = T[i];
+      const i = +t.dataset.v, T = (S.dkTiles || dkTiles0()).slice(), x = T[i];
       if (!x) return; S.dkLong = Date.now();
       if (confirm(`Remove the "${x.t}" button?`)) { T.splice(i, 1); S.dkTiles = T; renderAll(); send("deck_tiles", T); }
     }, 650); }
@@ -6996,6 +7051,7 @@ function fcKeys(e) {                     // PC dashboard (and a deck with a keyb
     if (S.libOpen) { deckLibClose(); return; }
     if (S.dkFull) { deckFullClose(); return; }
     if (S.fcView) fcClick("fc_board");
+    else if (DASHW) send("dash_close");                   // r76: Esc closes the dashboard (on a one-screen laptop it covers everything)
   }
 }
 function fcWheel(e) {                    // mouse wheel: a volume row moves 2 % a notch, the timer face sets the minutes
@@ -7012,8 +7068,8 @@ function fcWheel(e) {                    // mouse wheel: a volume row moves 2 % 
 function deckToolsPC() {
   const idle = deckIdleOn();
   return `<div class="dk-card dk-pct"><div class="dk-h"><span>Command</span></div>
-    <div class="dk-in"><input id="dkcmd" placeholder="water 330 · timer 5 · open spotify …" autocomplete="off" spellcheck="false"><span class="go" data-a="dk_run">Go</span></div>
-    <div class="dk-hints">${["water 250", "timer 25", "stopwatch", "v 30", "note ", "open "].map(x => `<span data-a="dk_hint" data-v="${esc(x)}">${esc(x.trim())}${x.endsWith(" ") ? "…" : ""}</span>`).join("")}</div>
+    <div class="dk-in"><input id="dkcmd" placeholder="${teryOn() ? "timer 5 · v 30 · open spotify" : "water 330 · timer 5 · open spotify"} …" autocomplete="off" spellcheck="false"><span class="go" data-a="dk_run">Go</span></div>
+    <div class="dk-hints">${(teryOn() ? ["timer 25", "stopwatch", "v 30", "lock", "note ", "open "] : ["water 250", "timer 25", "stopwatch", "v 30", "note ", "open "]).map(x => `<span data-a="dk_hint" data-v="${esc(x)}">${esc(x.trim())}${x.endsWith(" ") ? "…" : ""}</span>`).join("")}</div>
     <div class="dk-pcrow"><span class="${S.dkPw === "lock" ? "arm" : ""}" data-a="dk_pw" data-v="lock">${hico("lock", 15)}${S.dkPw === "lock" ? "Tap to lock" : "Lock"}</span>
       <span class="${S.dkPw === "screens off" ? "arm" : ""}" data-a="dk_pw" data-v="screens off">${hico("screen", 15)}${S.dkPw === "screens off" ? "Tap again" : "Screens off"}</span>
       <span class="${idle ? "on" : ""}" data-a="dk_idle" title="The song screen after 2 min untouched (a big clock when nothing plays)">${hico("moon", 15)}Idle screen ${idle ? "on" : "off"}</span>

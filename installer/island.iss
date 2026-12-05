@@ -107,6 +107,8 @@ function GlobalMemoryStatusEx(var Buf: TMemoryStatusEx): Boolean;
   external 'GlobalMemoryStatusEx@kernel32.dll stdcall';
 
 var
+  EditionPage: TWizardPage;
+  RbEverything, RbTery: TNewRadioButton;
   LightPage: TWizardPage;
   RbLite, RbBal, RbFull, RbKeep: TNewRadioButton;
   Feats: TNewCheckListBox;
@@ -215,12 +217,41 @@ begin
   LbTotal.Top := Feats.Top + Feats.Height + ScaleY(10);
 end;
 
+function EditionRadio(Caption, Sub: String; Top: Integer): TNewRadioButton;
+var
+  L: TNewStaticText;
+begin
+  Result := TNewRadioButton.Create(EditionPage);
+  Result.Parent := EditionPage.Surface;
+  Result.Caption := Caption;
+  Result.Font.Style := [fsBold];
+  Result.Top := Top;
+  Result.Width := EditionPage.SurfaceWidth;
+  Result.Height := ScaleY(18);
+  L := TNewStaticText.Create(EditionPage);
+  L.Parent := EditionPage.Surface;
+  L.Caption := Sub;
+  L.Top := Top + ScaleY(20);
+  L.Left := ScaleX(18);
+  L.Width := EditionPage.SurfaceWidth - ScaleX(18);
+  L.AutoSize := False;
+  L.WordWrap := True;
+  L.Height := ScaleY(32);
+end;
+
 procedure InitializeWizard();
 var
   Mode: String;
 begin
   PcGB := PcRamGB();
-  LightPage := CreateCustomPage(wpSelectTasks, 'How light should Island be?',
+  { r76: Everything, or Tery (just the player, a clock, timers and the dashboard) }
+  EditionPage := CreateCustomPage(wpSelectTasks, 'Which Island?', 'You can switch later in Island Setup (Speed & RAM).');
+  RbEverything := EditionRadio('Everything',
+    'Your day, classes, study, gym, meals and prayer times, plus the music player, a clock, timers and the dashboard.', ScaleY(8));
+  RbTery := EditionRadio('Tery',
+    'Just the music player, a big clock, timers and the dashboard. No planner, no reminders.', ScaleY(68));
+  if Lowercase(ExpandConstant('{param:EDITION|}')) = 'tery' then RbTery.Checked := True else RbEverything.Checked := True;
+  LightPage := CreateCustomPage(EditionPage.ID, 'How light should Island be?',
     'RAM each thing adds (about, after a few hours of use). Untick anything you don''t want; change it any time in Island Setup.');
   LbPc := TNewStaticText.Create(LightPage);
   LbPc.Parent := LightPage.Surface;
@@ -251,8 +282,18 @@ begin
   PresetClick(nil);
 end;
 
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  { an update: the edition stays as it is (switch it in Island Setup) }
+  Result := False;
+  if PageID = EditionPage.ID then Result := FileExists(ExpandConstant('{app}\island_settings.json'));
+end;
+
 procedure CurPageChanged(CurPageID: Integer);
 begin
+  if (CurPageID = wpFinished) and RbTery.Checked then
+    WizardForm.FinishedLabel.Caption := 'Island (Tery) is installed: the music player, a big clock and timers at the top of your screen.' + #13#10#13#10 +
+      'Click the island for the player and timers; right-click it for the dashboard.';
   if (CurPageID = LightPage.ID) and FileExists(ExpandConstant('{app}\island_settings.json')) and not RbKeep.Visible then begin
     RbKeep.Visible := True;                                  { an update: keeping what's there is the default }
     RbKeep.Checked := True;
@@ -269,6 +310,8 @@ begin
   J := '{"ram_mode": "' + ModeKey() + '"';
   for I := 0 to {#FEAT_N} - 1 do
     J := J + ', ' + FeatJson(I, Feats.Checked[I]);
+  if RbTery.Checked and not ShouldSkipPage(EditionPage.ID) then
+    J := J + ', "profile": "tery", ' + TeryJson();
   SaveStringToFile(ExpandConstant('{app}\install_choices.json'), J + '}', False);
 end;
 

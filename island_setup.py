@@ -263,7 +263,7 @@ def load_perf(st):
         gb = round(psutil.virtual_memory().total / 2**30)
     except Exception:
         gb = 0
-    return dict(mode=vals.get("ram_mode", "auto"), on={x["id"]: f.feature_on(vals, x) for x in f.FEATURES}, ram_gb=gb,
+    return dict(edition=vals.get("profile", "full"), mode=vals.get("ram_mode", "auto"), on={x["id"]: f.feature_on(vals, x) for x in f.FEATURES}, ram_gb=gb,
                 base=f.BASE_MB, features=[dict(id=x["id"], t=x["t"], d=x["d"], mb=x["mb"], mb_lite=x.get("mb_lite", x["mb"]))
                                           for x in f.FEATURES],
                 presets={k: dict(mode=m, set=v) for k, (m, v) in f.PRESETS.items()})
@@ -549,12 +549,30 @@ def save_extras(home, p, running):
     return [home.write("life.json", life)], [], False
 
 
+def _tery_plans(home):
+    """Tery has no planner: a fresh copy's example plans are emptied (the same as island_feats.tery_plans)."""
+    h = home.read("plans/health.json", {})
+    if not is_template(h):
+        return
+    h.update(schedule=[], meals=[], vitamins=[], updated_by="Tery (no planner)")
+    wo = h.setdefault("workouts", {})
+    wo.update(gym_days=[], optional_days=[])
+    wo.pop("walk", None)
+    h.setdefault("water", {})["goal_ml"] = 0
+    home.write("plans/health.json", h)
+
+
 def save_perf(home, p, running):
     f = _feats()
     mode = p.get("mode") if p.get("mode") in ("auto", "lite", "full") else "auto"
     st = home.read("island_settings.json", {})
     cur = dict(f.DEFAULTS, **st)
     changed = {"ram_mode": mode} if cur.get("ram_mode", "auto") != mode else {}
+    ed = p.get("edition") if p.get("edition") in ("full", "tery") else cur.get("profile", "full")
+    if ed != cur.get("profile", "full"):                 # Tery (no planner) <-> Everything
+        changed.update({k: v for k, v in (f.TERY if ed == "tery" else f.FULL_BACK).items() if cur.get(k) != v})
+        if ed == "tery":
+            _tery_plans(home)
     for x in f.FEATURES:                         # only features switched on/off change (their own sub-choices stay)
         want = bool((p.get("on") or {}).get(x["id"], f.feature_on(cur, x)))
         if want != f.feature_on(cur, x):
@@ -975,6 +993,13 @@ def _sample_run(home):
     ok(pf["mode"] == "lite" and not pf["on"]["desk"] and not pf["on"]["look"] and pf["on"]["lyrics"], "speed & RAM reads back")
     r = save_section(home, "speed", pf, False)
     ok(r["ok"] and r["files"] == [], "unchanged speed & RAM writes nothing")
+    r = save_section(home, "speed", dict(pf, edition="tery"), False)
+    sv = home.read("island_settings.json", {})
+    ok(r["ok"] and sv.get("profile") == "tery" and sv.get("prayer") is False and sv.get("ram_mode") == "lite", "Tery: no planner settings")
+    ok(load_all(home)["perf"]["edition"] == "tery", "Tery reads back")
+    r = save_section(home, "speed", dict(load_all(home)["perf"], edition="full"), False)
+    sv = home.read("island_settings.json", {})
+    ok(r["ok"] and sv.get("profile") == "full" and sv.get("prayer") is True, "back to Everything")
     r = save_section(home, "extras", dict(big=dict(title="", date="")), False)
     ok("big" not in home.read("life.json", {}), "countdown can be cleared")
     ok(os.path.isdir(home.p("backups", f"setup-{home.stamp}", "plans")), "backups made before changing files")

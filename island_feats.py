@@ -122,6 +122,8 @@ SCHEMA = [
     dict(id="island", t="Island", items=[
         dict(k="auto_update", t="Update by itself", d="Checks GitHub every few hours. Only the island's code changes, never your plans or settings", type="bool", shared=True),
         dict(k="update_now", t="Check for updates", type="button", label="Check", shared=True),
+        dict(k="profile", t="Edition", d="Tery = just the music player, a clock and timers: no planner, no reminders",
+             type="choice", opts=[["full", "Everything"], ["tery", "Tery"]]),
         dict(k="dev", t="Dev mode", d="Every setting, the System tab and the tools. Off = one simple page", type="bool"),
         dict(k="simple", t="Simple mode", d="Only the basics: fewer tabs, settings and pop-ups. Off = everything", type="bool"),
         dict(k="welcomed", t="Welcome card seen", type="bool", hidden=True),
@@ -141,7 +143,7 @@ SCHEMA = [
     ]),
 ]
 
-DEFAULTS = dict(ram_mode="auto", dev=False, simple=True, welcomed=False, auto_update=True, shape="notch", rim=True, pet=True, buddy="orb", desk=True, weather=False, split=True, devbat=True, squig=True, voice=False, voice_key="rctrl", wake=True, voice_model="base", brain="off", lan=False, deck_usb=False, checkin=False, mirror_whatsapp=True, mirror_phone=True, mirror_discord=False, mirror_outlook=False, quiet="off", wx_alerts=True, screen=True, prayer=True, adhkar=False, brief=True, recap=False, bedtime="00:00", stretch=False, block=False, guard=True, next_nudge=True, autohide=False, player="pill", follow=True, watchdog=True, live_reload=True, update_toast=True, ram_trim=True, backups=True,
+DEFAULTS = dict(profile="full", ram_mode="auto", dev=False, simple=True, welcomed=False, auto_update=True, shape="notch", rim=True, pet=True, buddy="orb", desk=True, weather=False, split=True, devbat=True, squig=True, voice=False, voice_key="rctrl", wake=True, voice_model="base", brain="off", lan=False, deck_usb=False, checkin=False, mirror_whatsapp=True, mirror_phone=True, mirror_discord=False, mirror_outlook=False, quiet="off", wx_alerts=True, screen=True, prayer=True, adhkar=False, brief=True, recap=False, bedtime="00:00", stretch=False, block=False, guard=True, next_nudge=True, autohide=False, player="pill", follow=True, watchdog=True, live_reload=True, update_toast=True, ram_trim=True, backups=True,
                 theme="default", pillstyle="clean", font="geist", scale=1.0, motion="springy", icons=True, digits=True, glow=True,
                 accent=True, bump=True, breathe=False, heatmap=True, glass=False,
                 viz=True, lyrics="pill", artbg=True, sounds="soft", sound_vol=0.65, confetti=True,
@@ -218,12 +220,42 @@ def iss_code():
     out += ["  end;", "end;", "", "function FeatJson(I: Integer; IsOn: Boolean): String;", "begin", "  Result := '';", "  case I of"]
     for i, f in enumerate(FEATURES):
         out.append(f"    {i}: if IsOn then Result := {q(js(f['on']))} else Result := {q(js(f['off']))};")
-    out += ["  end;", "end;", ""]
+    out += ["  end;", "end;", "", "function TeryJson(): String;", "begin",
+            f"  Result := {q(js({k: v for k, v in TERY.items() if k != 'profile'}))};", "end;", ""]
     return "\n".join(out)
 
 
 # Settings Island Setup may change on a running island (over its socket)
-SETUP_KEYS = {"weather", "prayer", "ram_mode"} | {k for f in FEATURES for k in f["on"]} | {k for f in FEATURES for k in f["off"]}
+# r76: the Tery edition: the player, a clock, timers and the dashboard. Everything that plans or reminds is off.
+TERY = dict(profile="tery", prayer=False, adhkar=False, brief=False, recap=False, bedtime="off", stretch=False,
+            checkin=False, guard=False, next_nudge=False, block=False, heatmap=False, welcomed=True)
+FULL_BACK = dict({k: DEFAULTS[k] for k in TERY if k != "profile"}, profile="full")      # back to Everything
+
+
+def tery_plans():
+    """Tery has no planner: a fresh copy's example plans are emptied so nothing from them shows or reminds."""
+    p = os.path.join(HERE, "plans", "health.json")
+    try:
+        with open(p, encoding="utf-8") as f:
+            h = json.load(f)
+    except Exception:
+        return False
+    if str(h.get("updated_by", "")).strip().lower() != "template":
+        return False
+    h.update(schedule=[], meals=[], vitamins=[], updated_by="Tery (no planner)")
+    wo = h.setdefault("workouts", {})
+    wo.update(gym_days=[], optional_days=[])
+    wo.pop("walk", None)
+    h.setdefault("water", {})["goal_ml"] = 0
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(h, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, p)
+    print("tery: example plans emptied")
+    return True
+
+
+SETUP_KEYS = {"weather", "prayer", "ram_mode"} | set(TERY) | {k for f in FEATURES for k in f["on"]} | {k for f in FEATURES for k in f["off"]}
 
 
 def apply_install_choices():
@@ -249,6 +281,8 @@ def apply_install_choices():
             json.dump(vals, f, indent=1)
         os.replace(tmp, SETTINGS_FILE)
         print("settings: installer choices applied:", ", ".join(f"{k}={v}" for k, v in ch.items()))
+        if vals.get("profile") == "tery":
+            tery_plans()
     except Exception as e:
         print("settings: install_choices.json:", e)
         ch = None

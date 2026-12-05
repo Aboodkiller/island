@@ -54,4 +54,24 @@ Stop-Shot
 Start-Sleep -Seconds 3
 $u = Join-Path $Dir "unins000.exe"
 if (Test-Path $u) { Start-Process $u -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait | Out-Null }
+
+# ---- the Tery edition: silent install, then its pill, panel and dashboard
+$TDir = "C:\IslandTery"
+Start-Process $Exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=`"$TDir`"", "/MERGETASKS=`"!startup`"", "/EDITION=tery", "/MODE=lite" -Wait | Out-Null
+$tpy = Join-Path $TDir "python\python.exe"
+Start-Process (Join-Path $TDir "python\pythonw.exe") -ArgumentList "`"$(Join-Path $TDir 'island2.py')`"", "--no-watchdog" -WorkingDirectory $TDir | Out-Null
+Start-Sleep -Seconds 25
+Shot "tery-01-pill"
+& $tpy (Join-Path $PSScriptRoot "fill_sample.py") $TDir --open *>> (Join-Path $out "fill_sample.log")
+Start-Sleep -Seconds 3
+Shot "tery-02-panel"
+& $tpy (Join-Path $PSScriptRoot "fill_sample.py") $TDir --dash *>> (Join-Path $out "fill_sample.log")
+Start-Sleep -Seconds 8
+Shot "tery-03-dashboard"
+if (Test-Path (Join-Path $TDir "island.log")) { Copy-Item (Join-Path $TDir "island.log") (Join-Path $out "tery-island.log") }
+Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($TDir, [StringComparison]::OrdinalIgnoreCase) } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Start-Sleep -Seconds 3
+$tu = Join-Path $TDir "unins000.exe"
+if (Test-Path $tu) { Start-Process $tu -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait | Out-Null }
 exit 0

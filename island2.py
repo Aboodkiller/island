@@ -2667,9 +2667,7 @@ class Host(QWidget):
         scrs = QGuiApplication.screens()
         here = self.screen()
         other = next((x for x in scrs if self.skey(x) != self.skey(here)), None)
-        if other is None:
-            return self.hud("info", "The dashboard needs a second screen", ms=1800)
-        self.set_dash(other)
+        self.set_dash(other or here)          # r76: one screen: over everything on it (Esc or ✕ closes it)
 
     def dash_zoom(self):
         """r68: the dashboard's zoom (Ctrl + mouse wheel on it), kept in the state file."""
@@ -3088,6 +3086,7 @@ class Host(QWidget):
             d = build_state(self.model, self.day_offset)
             d["date"] = self.model.today().isoformat()
             d["heat"] = self.heat(d.get("pct"))
+            d["profile"] = self.settings.get("profile", "full")     # r76: the dashboard draws Tery's clock from this
             self.add_qawi(d)
             self.js("data", d)
             if self.day_offset == 0:
@@ -4513,6 +4512,8 @@ class Host(QWidget):
         iso = today.isoformat()
         prev = (today - core.DAY).isoformat()
         self.fired = {k for k in self.fired if k.startswith(iso) or k.startswith(prev)}
+        if self.settings.get("profile") == "tery":        # r76: no planner, no plan reminders
+            return
         early = int(m.health.data.get("early_warning_min", 10)) if m.health.ok else 10
         grace = dt.timedelta(minutes=10)
         changed = False
@@ -4642,6 +4643,8 @@ class Host(QWidget):
             self.restart()
         elif what == "setup":
             self.open_setup()
+        elif what == "dash_toggle":
+            self.toggle_dash()
         elif what == "quit":
             QApplication.quit()
         elif what == "dock" and arg in ("top", "left", "right"):
@@ -4668,6 +4671,7 @@ class Host(QWidget):
         mn.addAction("Open panel", lambda: self.js("mode", "panel"))
         mn.addAction("Settings", lambda: self.js("openTab", "Settings"))
         mn.addAction("Set up my day…  (city, week, meals, gym, study)", self.open_setup)
+        mn.addAction("Dashboard  (open / close)", self.toggle_dash)
         mn.addAction("Command bar  (Win+Alt+Space)", lambda: self.open_cmd(""))
         mn.addAction("Test notification", self.test_toast)
         a = QAction("Compact island", mn, checkable=True)
@@ -4777,7 +4781,7 @@ class Host(QWidget):
 
     def first_run_setup(self):
         """A fresh copy from GitHub (plans still the templates): open Setup once by itself."""
-        if self.state.get("setup_seen") or not island_update.shared():
+        if self.state.get("setup_seen") or not island_update.shared() or self.settings.get("profile") == "tery":
             return
         try:
             fresh = str((self.model.health.data or {}).get("updated_by", "")).strip().lower() == "template"
@@ -4816,6 +4820,8 @@ class Host(QWidget):
             QTimer.singleShot(250, self.restart)
         elif do == "setup":
             self.open_setup()
+        elif do == "dash":
+            self.toggle_dash()
         return True
 
     def test_toast(self):

@@ -363,9 +363,9 @@ async function boot(){
   if(booted)return;booted=true;
   D=await api("data");
   S={place:clone(D.place),week:clone(D.week),food:clone(D.food),gym:clone(D.gym),study:clone(D.study),extras:clone(D.extras),
-     speed:{mode:D.perf.mode,on:clone(D.perf.on)}};
+     speed:{edition:D.perf.edition||"full",mode:D.perf.mode,on:clone(D.perf.on)}};
   BASE=clone(S);
-  $("#back").onclick=()=>go(step-1,false);
+  $("#back").onclick=()=>go(nextShown(step,-1),false);
   $("#skip").onclick=()=>skip();
   $("#next").onclick=()=>next();
   document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.ctrlKey){e.preventDefault();next()}});
@@ -395,13 +395,19 @@ const STEPS=[
   {id:"done",nav:"Done",icon:"check",title:"You're set",sub:""},
 ];
 
+const TERY_HIDE=["week","food","gym","study","extras"];
+const tery=()=>S&&S.speed&&S.speed.edition==="tery";
+const shown=i=>i>=0&&i<STEPS.length&&!(tery()&&TERY_HIDE.includes(STEPS[i].id));
+const nextShown=(i,d)=>{do{i+=d}while(i>0&&i<STEPS.length-1&&!shown(i));return i};
 function render(){
+  if(!shown(step))step=nextShown(step,1);
   const s=STEPS[step];
-  $("#steps").replaceChildren(...STEPS.map((x,i)=>h("button",{class:"st"+(i===step?" on":"")+(saved.has(x.id)?" saved":""),onclick:()=>go(i,true)},
-    h("div",{class:"n"},ic(x.icon)),h("span",null,x.nav),h("i",null,"saved"))));
-  $("#eyebrow").textContent=step===0?"Island Setup":step===STEPS.length-1?"All done":`Step ${step} of ${STEPS.length-2}`;
+  $("#steps").replaceChildren(...STEPS.map((x,i)=>shown(i)?h("button",{class:"st"+(i===step?" on":"")+(saved.has(x.id)?" saved":""),onclick:()=>go(i,true)},
+    h("div",{class:"n"},ic(x.icon)),h("span",null,x.nav),h("i",null,"saved")):null).filter(Boolean));
+  const mid=STEPS.map((x,i)=>i).filter(i=>shown(i)&&i>0&&i<STEPS.length-1);
+  $("#eyebrow").textContent=step===0?(tery()?"Island Setup · Tery":"Island Setup"):step===STEPS.length-1?"All done":`Step ${mid.indexOf(step)+1} of ${mid.length}`;
   $("#title").textContent=s.title;
-  $("#sub").textContent=s.id==="done"?doneSub():s.sub;
+  $("#sub").textContent=s.id==="done"?doneSub():s.id==="welcome"&&tery()?"Tery: the music player, a big clock, timers and the dashboard. Two quick questions and you're done.":s.sub;
   const b=$("#body");b.classList.remove("in");void b.offsetWidth;b.classList.add("in");
   b.replaceChildren(...[].concat(VIEWS[s.id]()).filter(Boolean));
   b.scrollTop=0;
@@ -437,14 +443,14 @@ async function go(i,save){
   if(busy||i<0||i>=STEPS.length||i===step)return;
   if(save&&!(await saveStep()))return;
   if(!save){const id=STEPS[step].id;if(id in S&&dirty(id)){S[id]=clone(BASE[id])}}  // Back = leave without saving
-  step=i;render();
+  step=shown(i)?i:nextShown(i,i<step?-1:1);render();
 }
 async function next(){
   if(busy)return;
   if(STEPS[step].id==="done"){busy=true;await api("finish","open");busy=false;return}
-  if(await saveStep()){step=Math.min(step+1,STEPS.length-1);render()}
+  if(await saveStep()){step=Math.min(nextShown(step,1),STEPS.length-1);render()}
 }
-function skip(){const id=STEPS[step].id;if(id in S)S[id]=clone(BASE[id]);step++;render()}
+function skip(){const id=STEPS[step].id;if(id in S)S[id]=clone(BASE[id]);step=nextShown(step,1);render()}
 function changed(){refreshNext();msg("")}
 
 // ------------------------------------------------------------------ small controls
@@ -478,6 +484,8 @@ function rm(list,item,redraw){return h("button",{class:"x",title:"Remove",onclic
 const VIEWS={};
 VIEWS.welcome=()=>{
   const t=(icon,c,b,s)=>h("div",{class:"tile",style:`--c:var(${c})`},h("div",{class:"ico"},ic(icon)),h("b",null,b),h("small",null,s));
+  if(tery())return [h("div",{class:"hero"},t("pin","--acc","Your city","Weather (and prayer times if you want)"),t("bolt","--E","Speed & RAM","How light it should be")),
+    h("div",{class:"note"},ic("info"),h("div",null,h("b",null,"Want the planner too? "),"Switch the edition to Everything on the Speed & RAM step."))];
   return [
     h("div",{class:"hero"},
       t("pin","--acc","Your city","Prayer times and weather"),
@@ -732,7 +740,11 @@ VIEWS.speed=()=>{
         for(const [id,v] of Object.entries(D.perf.presets[k].set))P.on[id]=v;            // Lite: desktop widgets off
         if(k!=="lite")P.on.desk=true;draw();changed()}},
       h("b",null,name,rec===k?h("i",null,"for this PC"):null),h("small",null,desc),h("div",{class:"gb"},"≈ "+gbs(est(D.perf.presets[k].mode,presetOn(k))),h("span",null,"GB")));
+    const edc=(k,name,desc)=>h("button",{class:"pre"+(P.edition===k?" on":""),onclick:()=>{P.edition=k;changed();render()}},h("b",null,name),h("small",null,desc));
     wrap.replaceChildren(
+      sec("Edition",null,h("div",{class:"presets",style:"grid-template-columns:1fr 1fr"},
+        edc("full","Everything","Your day, classes, study, gym, meals, prayer times, plus the music player."),
+        edc("tery","Tery","Just the music player, a big clock, timers and the dashboard. No planner, no reminders."))),
       gb?h("div",{class:"hint",style:"margin:0 0 12px"},"This PC has ",h("b",null,gb+" GB")," of RAM."):null,
       h("div",{class:"presets"},
         pre("lite","Lite","For 8–16 GB laptops. Lighter engine, no desktop widgets. The small stuff stays on."),
@@ -759,14 +771,15 @@ VIEWS.done=()=>{
     h("button",{class:"btn ghost sm go",onclick:()=>{step=STEPS.findIndex(x=>x.id===id);render()}},"Edit"));
   const dn=ds=>ds.length===7?"every day":ds.map(d=>DAYS[+d]).join(" ");
   const lessonsN=T.subjects.reduce((n,s)=>n+s.lessons.split("\n").filter(x=>x.trim()).length,0);
-  return [h("div",{class:"sum"},
+  const rows=[
     it("place","pin","--acc",P.city?P.city.name:D.place.default_city+" (default)",[P.prayer?"prayer times":"",P.weather?"weather":""].filter(Boolean).join(" · ")||"no prayer times or weather"),
     it("week","cal","--U",W.length?`${W.length} thing${W.length===1?"":"s"} every week`:"Nothing fixed",W.slice(0,4).map(r=>r.title).join(" · ")+(W.length>4?" …":"")),
     it("food","drop","--H",`${F.meals.length} meal${F.meals.length===1?"":"s"} · ${(+F.water.goal_l).toFixed(1).replace(/\.0$/,"")} L water`,F.vitamins.length?`${F.vitamins.length} vitamin${F.vitamins.length===1?"":"s"} / meds`:"no vitamins"),
     it("gym","gym","--W",G.on?`Gym ${dn(G.days)} at ${G.time}`:"No gym",G.on?G.sessions.map((s,i)=>String.fromCharCode(65+i)+" "+(s.name||"")).join(" · "):(G.walk.on?"walks "+dn(G.walk.days):"")),
     it("study","book","--M",T.on?`${T.subjects.length} subject${T.subjects.length===1?"":"s"} · ${lessonsN} lessons`:"No study plan",T.on&&T.exam_day?`${T.exam_name||"exam"} on ${fmtDate(T.exam_day)}`:""),
     it("speed","bolt","--acc",{lite:"Lite",auto:"Balanced",full:"Full"}[S.speed.mode]||"Balanced",(()=>{const off=D.perf.features.filter(f=>!S.speed.on[f.id]).map(f=>f.t.toLowerCase());return off.length?"off: "+off.join(", "):"everything on"})()),
-    it("extras","flag","--E",B.title&&B.date?`${daysUntil(B.date)} days to ${B.title}`:"No countdown",B.date?fmtDate(B.date):(T.on&&T.exam_day?"uses your exam date":""))),
+    it("extras","flag","--E",B.title&&B.date?`${daysUntil(B.date)} days to ${B.title}`:"No countdown",B.date?fmtDate(B.date):(T.on&&T.exam_day?"uses your exam date":""))];
+  return [h("div",{class:"sum"},...rows.filter((r,i)=>!tery()||["place","speed"].includes(["place","week","food","gym","study","speed","extras"][i]))),
     h("div",{class:"note"},ic("isl"),h("div",null,h("b",null,"Using it: "),"hover the island to peek, click it for your day, right-click for the menu. ",
       "Change any of this later: right-click → ",h("b",null,"Set up"),"."))];
 };
@@ -824,7 +837,7 @@ const MOCKD={running:false,template:true,place:{city:null,default_city:"Amman",m
   study:{on:false,exam_name:"",exam_day:"",subjects:[],plan:{},locked:false,extra:[]},extras:{big:{title:"",date:""}},
   methods:[{id:23,name:"Jordan · Ministry of Awqaf"},{id:4,name:"Umm al-Qura · Makkah"},{id:3,name:"Muslim World League"}],
   slots:[{key:"P",color:"#60a5fa"},{key:"M",color:"#a78bfa"},{key:"B",color:"#a3e635"},{key:"H",color:"#f472b6"}],
-  perf:{mode:"auto",on:{desk:true,viz:true,artbg:true,lyrics:true,look:true,buddy:true,screen:true,clips:true,devbat:true,heatmap:true},ram_gb:16,base:{lite:450,auto:550,full:800},
+  perf:{edition:"full",mode:"auto",on:{desk:true,viz:true,artbg:true,lyrics:true,look:true,buddy:true,screen:true,clips:true,devbat:true,heatmap:true},ram_gb:16,base:{lite:450,auto:550,full:800},
     features:[{id:"desk",t:"Desktop widgets",d:"clock, weather and music on your wallpaper",mb:250,mb_lite:100},{id:"viz",t:"Live music bars",d:"bars that move with your music",mb:25,mb_lite:25},
       {id:"artbg",t:"Album cover backdrop",d:"the song's cover, blurred behind the island",mb:25,mb_lite:25},{id:"lyrics",t:"Lyrics",d:"synced lyrics",mb:15,mb_lite:15}],
     presets:{lite:{mode:"lite",set:{desk:false}},balanced:{mode:"auto",set:{}},full:{mode:"full",set:{}}}}};
@@ -863,9 +876,12 @@ window.__selftest=async()=>{
     step=6;render();
     const b=new Date();b.setDate(b.getDate()+30);S.extras.big={title:"Trip",date:b.toISOString().slice(0,10)};
     ok(await saveStep());log.push("extras");
-    step=7;render();P_lite:{const b=[...$("#body").querySelectorAll(".pre")];ok(b.length===3);b[0].click()}
+    step=7;render();P_lite:{const g=$("#body").querySelectorAll(".presets");ok(g.length===2);const b=[...g[1].querySelectorAll(".pre")];ok(b.length===3);b[0].click()}
     ok(S.speed.mode==="lite"&&!S.speed.on.desk&&S.speed.on.lyrics&&S.speed.on.viz);ok(await saveStep());log.push("speed");
     step=8;render();ok($("#body").querySelectorAll(".si").length===7);
+    step=7;render();$("#body").querySelectorAll(".presets")[0].querySelectorAll(".pre")[1].click();
+    ok(S.speed.edition==="tery"&&$("#steps").children.length===4);ok(await saveStep());log.push("tery");
+    step=8;render();ok($("#body").querySelectorAll(".si").length===2);
     return JSON.stringify({ok:true,log});
   }catch(e){return JSON.stringify({ok:false,log,err:String(e&&e.stack||e)})}
 };
