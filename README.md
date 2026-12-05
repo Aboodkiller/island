@@ -7,6 +7,9 @@ volume/brightness, timers, notifications, desktop widgets and a phone remote, al
 1. Download **[Island-Setup.exe](https://github.com/Aboodkiller/island/releases/latest/download/Island-Setup.exe)** and run it.
 2. Windows may say *"Windows protected your PC"*: click **More info**, then **Run anyway** (the installer isn't code-signed).
 3. Click through: Next, Install, Finish. No admin rights, and no Python or anything else to install first: it brings its own.
+4. **How light?** The installer lists everything Island can do with the RAM each thing adds. **Lite** (picked by itself on
+   8–16 GB laptops) uses about 0.5 GB: a lighter engine and no desktop widgets, everything small stays on.
+   **Balanced** is about 0.9 GB, **Full** about 1.1 GB. Untick anything you don't want; change it later in Island Setup.
 
 Island starts at the top of your screen and opens **Island Setup** the first time.
 
@@ -21,6 +24,7 @@ A small window with a few questions, about three minutes, no AI needed:
 | Gym | your days and time, your workouts (one exercise per line, `Bench press 3x8-10`); it takes turns A, B, A… |
 | Study | what you're studying for and when, your lessons in order, which days and times; it tells you if you'll finish in time |
 | Countdown | the one date the island counts down to |
+| Speed & RAM | Lite / Balanced / Full, and every feature with the RAM it adds |
 
 Skip anything you don't need. Run it again any time: **right-click the island → Set up**, or **Start menu → Island Setup**.
 Your old files are kept in `backups\` before anything changes.

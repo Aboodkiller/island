@@ -243,8 +243,30 @@ def load_all(home):
     big = life.get("big") if isinstance(life.get("big"), dict) else {}
     extras = dict(big=dict(title=big.get("title", ""), date=iso(big.get("date"))))
 
-    return dict(template=tpl, place=place, week=week, food=food, gym=gym, study=study, extras=extras,
+    perf = load_perf(st)
+    return dict(template=tpl, place=place, week=week, food=food, gym=gym, study=study, extras=extras, perf=perf,
                 methods=[dict(id=i, name=n) for i, n in METHODS], slots=[dict(key=k, color=c) for k, c in SUBJECT_SLOTS])
+
+
+def _feats():
+    sys.path.insert(0, HERE)
+    import island_feats
+    return island_feats
+
+
+def load_perf(st):
+    """Speed & RAM: the island's memory mode + which features are on, with the RAM each adds."""
+    f = _feats()
+    vals = dict(f.DEFAULTS, **st)
+    try:
+        import psutil
+        gb = round(psutil.virtual_memory().total / 2**30)
+    except Exception:
+        gb = 0
+    return dict(mode=vals.get("ram_mode", "auto"), on={x["id"]: f.feature_on(vals, x) for x in f.FEATURES}, ram_gb=gb,
+                base=f.BASE_MB, features=[dict(id=x["id"], t=x["t"], d=x["d"], mb=x["mb"], mb_lite=x.get("mb_lite", x["mb"]))
+                                          for x in f.FEATURES],
+                presets={k: dict(mode=m, set=v) for k, (m, v) in f.PRESETS.items()})
 
 
 # ============================================================== writing each step
@@ -527,7 +549,27 @@ def save_extras(home, p, running):
     return [home.write("life.json", life)], [], False
 
 
-SAVERS = dict(place=save_place, week=save_week, food=save_food, gym=save_gym, study=save_study, extras=save_extras)
+def save_perf(home, p, running):
+    f = _feats()
+    mode = p.get("mode") if p.get("mode") in ("auto", "lite", "full") else "auto"
+    st = home.read("island_settings.json", {})
+    cur = dict(f.DEFAULTS, **st)
+    changed = {"ram_mode": mode} if cur.get("ram_mode", "auto") != mode else {}
+    for x in f.FEATURES:                         # only features switched on/off change (their own sub-choices stay)
+        want = bool((p.get("on") or {}).get(x["id"], f.feature_on(cur, x)))
+        if want != f.feature_on(cur, x):
+            changed.update({k: v for k, v in (x["on"] if want else x["off"]).items() if cur.get(k) != v})
+    if not changed:
+        return [], [], False
+    restart = "ram_mode" in changed                      # the web engine's switches are set at start
+    if running:
+        return [], [{"do": "set", "k": k, "v": v} for k, v in changed.items()], restart
+    st.update(changed)
+    return [home.write("island_settings.json", st)], [], False
+
+
+SAVERS = dict(place=save_place, week=save_week, food=save_food, gym=save_gym, study=save_study, extras=save_extras,
+              speed=save_perf)
 
 
 def save_section(home, name, payload, running):
@@ -917,6 +959,16 @@ def _sample_run(home):
     ok(d2["study"]["subjects"][0]["done"] == ["Forces"], "done lessons read back")
     r = save_section(home, "gym", d2["gym"], False)
     ok(r["ok"] and home.read("plans/health.json", {})["workouts"]["sessions"]["A"]["exercises"] == ex, "saving unchanged gym changes nothing")
+    pf = load_all(home)["perf"]
+    ok(pf["mode"] == "auto" and all(pf["on"].values()), "speed & RAM: a fresh copy has everything on")
+    r = save_section(home, "speed", dict(mode="lite", on=dict(pf["on"], desk=False, look=False)), False)
+    sv = home.read("island_settings.json", {})
+    ok(r["ok"] and sv.get("ram_mode") == "lite" and sv.get("desk") is False and sv.get("motion") == "calm" and "viz" not in sv,
+       "speed & RAM: lite + only what was switched off")
+    pf = load_all(home)["perf"]
+    ok(pf["mode"] == "lite" and not pf["on"]["desk"] and not pf["on"]["look"] and pf["on"]["lyrics"], "speed & RAM reads back")
+    r = save_section(home, "speed", pf, False)
+    ok(r["ok"] and r["files"] == [], "unchanged speed & RAM writes nothing")
     r = save_section(home, "extras", dict(big=dict(title="", date="")), False)
     ok("big" not in home.read("life.json", {}), "countdown can be cleared")
     ok(os.path.isdir(home.p("backups", f"setup-{home.stamp}", "plans")), "backups made before changing files")

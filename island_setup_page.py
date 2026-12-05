@@ -212,6 +212,30 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .plus:hover{color:var(--acc2);border-color:rgba(167,139,250,.55)}
 .plus svg.i{width:15px;height:15px}
 
+/* speed & RAM */
+.presets{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:22px}
+.pre{border:1px solid var(--line2);background:var(--card);border-radius:16px;padding:16px;text-align:left;display:flex;flex-direction:column;gap:6px;
+  transition:border-color .2s,background .2s,transform .15s}
+.pre:hover{border-color:rgba(167,139,250,.45)}
+.pre:active{transform:scale(.985)}
+.pre.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--card));box-shadow:0 0 0 3px rgba(167,139,250,.15)}
+.pre b{font-size:15px;font-weight:650;display:flex;align-items:center;gap:8px}
+.pre b i{font:600 10.5px var(--mono);font-style:normal;color:#0d0b16;background:var(--acc2);border-radius:99px;padding:2px 7px;letter-spacing:.02em}
+.pre small{color:var(--mut);font-size:12.5px;line-height:1.4}
+.pre .gb{font:600 20px var(--mono);letter-spacing:-.03em;margin-top:4px}
+.pre .gb span{font-size:12px;color:var(--mut);margin-left:3px;letter-spacing:0}
+.feat{display:flex;align-items:center;gap:14px;padding:13px 16px}
+.feat .ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c);flex:none}
+.feat b{display:block;font-weight:600}
+.feat small{display:block;color:var(--mut);font-size:12.5px}
+.feat .mb{margin-left:auto;font:500 12.5px var(--mono);color:var(--mut);white-space:nowrap}
+.feat .tg{margin-left:14px}
+.feat.off .mb{opacity:.45;text-decoration:line-through}
+.total{display:flex;align-items:center;gap:18px}
+.total .big2{font:650 34px var(--mono);letter-spacing:-.04em}
+.total .big2 span{font-size:15px;color:var(--mut);margin-left:4px;letter-spacing:0}
+.meter{flex:1;height:10px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;position:relative}
+.meter i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,var(--ok),var(--acc));transition:width .5s var(--soft)}
 /* done */
 .sum{display:flex;flex-direction:column;gap:8px}
 .si{display:flex;align-items:center;gap:14px;padding:13px 16px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
@@ -282,6 +306,8 @@ const IC = {
   info:'<circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.2M12 7.8v.2"/>',
   warn:'<path d="M12 4l9 16H3z"/><path d="M12 10v4.2M12 17v.2"/>',
   isl:'<rect x="3" y="8.5" width="18" height="7" rx="3.5"/><circle cx="16.8" cy="12" r="1.3" fill="currentColor"/>',
+  bolt:'<path d="M13.2 2.8 5 13.4h6.3l-1 7.8 8.4-10.8h-6.3z"/>',
+  chip:'<rect x="6" y="6" width="12" height="12" rx="2.5"/><path d="M9.5 6V3.5M14.5 6V3.5M9.5 20.5V18M14.5 20.5V18M6 9.5H3.5M6 14.5H3.5M20.5 9.5H18M20.5 14.5H18"/>',
   copy:'<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>',
 };
 function ic(n){const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 24 24");s.setAttribute("class","i");s.innerHTML=IC[n]||"";return s}
@@ -336,7 +362,8 @@ let D=null,S=null,BASE=null,step=0,busy=false;const saved=new Set();const savedF
 async function boot(){
   if(booted)return;booted=true;
   D=await api("data");
-  S={place:clone(D.place),week:clone(D.week),food:clone(D.food),gym:clone(D.gym),study:clone(D.study),extras:clone(D.extras)};
+  S={place:clone(D.place),week:clone(D.week),food:clone(D.food),gym:clone(D.gym),study:clone(D.study),extras:clone(D.extras),
+     speed:{mode:D.perf.mode,on:clone(D.perf.on)}};
   BASE=clone(S);
   $("#back").onclick=()=>go(step-1,false);
   $("#skip").onclick=()=>skip();
@@ -363,6 +390,8 @@ const STEPS=[
    sub:"List your lessons in order and pick when you study. Each session the island hands you the next lesson; tick it and the next one moves up."},
   {id:"extras",nav:"Countdown",icon:"flag",title:"The big day",
    sub:"One date the island counts down to: an exam, a trip, a launch. It sits on the dashboard and the island's pill."},
+  {id:"speed",nav:"Speed & RAM",icon:"bolt",title:"How light should it be?",
+   sub:"Island draws itself with a small web engine, and every extra on screen costs some RAM. On a 16 GB laptop, Lite keeps it small. Change it any time."},
   {id:"done",nav:"Done",icon:"check",title:"You're set",sub:""},
 ];
 
@@ -686,6 +715,42 @@ VIEWS.extras=()=>{
   return [sec("Count down to",null,h("div",{class:"card"},h("div",{class:"line"},h("label",{class:"f grow"},"What",ti),h("label",{class:"f"},"Date",di),clr)),ex,prev)];
 };
 
+VIEWS.speed=()=>{
+  const P=S.speed,F=D.perf.features,gb=D.perf.ram_gb;
+  const mbOf=(f,mode)=>mode==="lite"?f.mb_lite:f.mb;
+  const est=(mode,on)=>D.perf.base[mode==="lite"?"lite":mode==="full"?"full":"auto"]+F.reduce((n,f)=>n+(on[f.id]?mbOf(f,mode):0),0);
+  const gbs=mb=>(Math.round(mb/100)/10).toFixed(1);
+  const presetOn=k=>{const o={};F.forEach(f=>o[f.id]=true);return Object.assign(o,D.perf.presets[k].set)};
+  const rec=gb&&gb<=16?"lite":gb>=32?"full":"balanced";
+  const cur=()=>Object.keys(D.perf.presets).find(k=>D.perf.presets[k].mode===P.mode);
+  const ICONS={desk:["cal","--U"],viz:["spark","--acc"],artbg:["sun","--E"],lyrics:["book","--M"],look:["spark","--V"],buddy:["isl","--K"],
+               screen:["chip","--H"],clips:["copy","--T"],devbat:["bolt","--W"],heatmap:["cal","--M"]};
+  const wrap=h("div");
+  function draw(){
+    const c=cur(),mb=est(P.mode,P.on);
+    const pre=(k,name,desc)=>h("button",{class:"pre"+(c===k?" on":""),onclick:()=>{P.mode=D.perf.presets[k].mode;
+        for(const [id,v] of Object.entries(D.perf.presets[k].set))P.on[id]=v;            // Lite: desktop widgets off
+        if(k!=="lite")P.on.desk=true;draw();changed()}},
+      h("b",null,name,rec===k?h("i",null,"for this PC"):null),h("small",null,desc),h("div",{class:"gb"},"≈ "+gbs(est(D.perf.presets[k].mode,presetOn(k))),h("span",null,"GB")));
+    wrap.replaceChildren(
+      gb?h("div",{class:"hint",style:"margin:0 0 12px"},"This PC has ",h("b",null,gb+" GB")," of RAM."):null,
+      h("div",{class:"presets"},
+        pre("lite","Lite","For 8–16 GB laptops. Lighter engine, no desktop widgets. The small stuff stays on."),
+        pre("balanced","Balanced","Everything on, sized for your PC."),
+        pre("full","Full","Everything, plus the player kept loaded so it pops out instantly.")),
+      sec("Everything it does","RAM each one adds",h("div",{class:"rows"},...F.map(f=>{const [icon,col]=ICONS[f.id]||["spark","--acc"];
+        return h("div",{class:"card feat"+(P.on[f.id]?"":" off"),style:`--c:var(${col})`},
+          h("div",{class:"ico"},ic(icon)),h("div",null,h("b",null,f.t),h("small",null,f.d)),h("span",{class:"mb"},"+"+mbOf(f,P.mode)+" MB"),
+          toggle(P.on,f.id,"",()=>draw()))}))),
+      h("div",{class:"card total"},h("div",null,h("div",{class:"lbl"},"Island will use about"),h("div",{class:"big2"},gbs(mb),h("span",null,"GB"))),
+        gb?h("div",{style:"flex:1"},h("div",{class:"meter"},h("i",{style:`width:${Math.min(100,mb/(gb*1024)*100*4).toFixed(1)}%`})),
+          h("div",{class:"hint"},`${(mb/(gb*1024)*100).toFixed(1)} % of this PC's RAM`)):null),
+      P.mode!==D.perf.mode?h("div",{class:"note"},ic("info"),h("div",null,h("b",null,"The island restarts once "),"when you finish, to switch its engine.")):null,
+      h("div",{class:"hint"},"About, after a few hours of use. The island's page grows while music, lyrics and covers come and go, and gets reset when it's too big: Lite at 0.9 GB, Balanced on 16 GB at 1.5 GB. Voice and the AI brain (off unless you install them) add more."));
+  }
+  draw();return [wrap];
+};
+
 function doneSub(){return D.running?"Saved. The island has picked it up already.":"Saved. Start the island and it's all there."}
 VIEWS.done=()=>{
   const st=id=>saved.has(id)?h("span",{class:"st2 ok"},"saved"):h("span",{class:"st2"},"unchanged");
@@ -700,6 +765,7 @@ VIEWS.done=()=>{
     it("food","drop","--H",`${F.meals.length} meal${F.meals.length===1?"":"s"} · ${(+F.water.goal_l).toFixed(1).replace(/\.0$/,"")} L water`,F.vitamins.length?`${F.vitamins.length} vitamin${F.vitamins.length===1?"":"s"} / meds`:"no vitamins"),
     it("gym","gym","--W",G.on?`Gym ${dn(G.days)} at ${G.time}`:"No gym",G.on?G.sessions.map((s,i)=>String.fromCharCode(65+i)+" "+(s.name||"")).join(" · "):(G.walk.on?"walks "+dn(G.walk.days):"")),
     it("study","book","--M",T.on?`${T.subjects.length} subject${T.subjects.length===1?"":"s"} · ${lessonsN} lessons`:"No study plan",T.on&&T.exam_day?`${T.exam_name||"exam"} on ${fmtDate(T.exam_day)}`:""),
+    it("speed","bolt","--acc",{lite:"Lite",auto:"Balanced",full:"Full"}[S.speed.mode]||"Balanced",(()=>{const off=D.perf.features.filter(f=>!S.speed.on[f.id]).map(f=>f.t.toLowerCase());return off.length?"off: "+off.join(", "):"everything on"})()),
     it("extras","flag","--E",B.title&&B.date?`${daysUntil(B.date)} days to ${B.title}`:"No countdown",B.date?fmtDate(B.date):(T.on&&T.exam_day?"uses your exam date":""))),
     h("div",{class:"note"},ic("isl"),h("div",null,h("b",null,"Using it: "),"hover the island to peek, click it for your day, right-click for the menu. ",
       "Change any of this later: right-click → ",h("b",null,"Set up"),"."))];
@@ -757,7 +823,11 @@ const MOCKD={running:false,template:true,place:{city:null,default_city:"Amman",m
   gym:{on:false,days:["0","2","4"],time:"19:00",length:60,sessions:[{id:"A",name:"Full body A",exercises:"Squat  3×6–8\nBench press  3×6–10"}],walk:{on:false,days:["1","3","5"],text:"Walk 30 min"}},
   study:{on:false,exam_name:"",exam_day:"",subjects:[],plan:{},locked:false,extra:[]},extras:{big:{title:"",date:""}},
   methods:[{id:23,name:"Jordan · Ministry of Awqaf"},{id:4,name:"Umm al-Qura · Makkah"},{id:3,name:"Muslim World League"}],
-  slots:[{key:"P",color:"#60a5fa"},{key:"M",color:"#a78bfa"},{key:"B",color:"#a3e635"},{key:"H",color:"#f472b6"}]};
+  slots:[{key:"P",color:"#60a5fa"},{key:"M",color:"#a78bfa"},{key:"B",color:"#a3e635"},{key:"H",color:"#f472b6"}],
+  perf:{mode:"auto",on:{desk:true,viz:true,artbg:true,lyrics:true,look:true,buddy:true,screen:true,clips:true,devbat:true,heatmap:true},ram_gb:16,base:{lite:450,auto:550,full:800},
+    features:[{id:"desk",t:"Desktop widgets",d:"clock, weather and music on your wallpaper",mb:250,mb_lite:100},{id:"viz",t:"Live music bars",d:"bars that move with your music",mb:25,mb_lite:25},
+      {id:"artbg",t:"Album cover backdrop",d:"the song's cover, blurred behind the island",mb:25,mb_lite:25},{id:"lyrics",t:"Lyrics",d:"synced lyrics",mb:15,mb_lite:15}],
+    presets:{lite:{mode:"lite",set:{desk:false}},balanced:{mode:"auto",set:{}},full:{mode:"full",set:{}}}}};
 async function mock(fn,...a){
   await new Promise(r=>setTimeout(r,120));
   if(fn==="data")return clone(MOCKD);
@@ -793,7 +863,9 @@ window.__selftest=async()=>{
     step=6;render();
     const b=new Date();b.setDate(b.getDate()+30);S.extras.big={title:"Trip",date:b.toISOString().slice(0,10)};
     ok(await saveStep());log.push("extras");
-    step=7;render();ok($("#body").querySelectorAll(".si").length===6);
+    step=7;render();P_lite:{const b=[...$("#body").querySelectorAll(".pre")];ok(b.length===3);b[0].click()}
+    ok(S.speed.mode==="lite"&&!S.speed.on.desk&&S.speed.on.lyrics&&S.speed.on.viz);ok(await saveStep());log.push("speed");
+    step=8;render();ok($("#body").querySelectorAll(".si").length===7);
     return JSON.stringify({ok:true,log});
   }catch(e){return JSON.stringify({ok:false,log,err:String(e&&e.stack||e)})}
 };

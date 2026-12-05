@@ -1,0 +1,44 @@
+name: measure
+# RAM per feature: installs the latest installer build on a clean Windows PC and runs installer/measure.py.
+# Results: the "ram-measurements" pre-release (measure.log / measure.json). They feed island_feats.WEIGHTS.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "installer/measure.py"
+      - ".github/workflows/measure.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  measure:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the latest installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download installer -p Island-Setup.exe -D build
+          $p = Start-Process build\Island-Setup.exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=C:\IslandTest", "/MERGETASKS=!startup", "/MODE=balanced" -Wait -PassThru
+          if ($p.ExitCode) { throw "install failed" }
+      - name: Measure
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build\m | Out-Null
+          & C:\IslandTest\python\python.exe installer\measure.py C:\IslandTest build\m\measure.json *> build\m\measure.log
+          Get-Content build\m\measure.log | Select-String -NotMatch "^\["
+      - name: Publish
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete ram-measurements --yes --cleanup-tag 2>$null
+          $global:LASTEXITCODE = 0
+          $files = @(Get-ChildItem build\m -File | ForEach-Object { $_.FullName })
+          if ($files.Count) { gh release create ram-measurements @files --prerelease --target "${{ github.sha }}" --title "RAM measurements" --notes "installer/measure.py on a clean Windows PC." }

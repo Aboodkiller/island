@@ -35,6 +35,7 @@ WizardStyle=modern dynamic
 #else
 WizardStyle=modern
 #endif
+WizardSizePercent=120,130
 WizardImageFile=wizard-100.bmp,wizard-150.bmp,wizard-200.bmp,wizard-250.bmp
 #if Ver >= EncodeVer(6,5,2)
 WizardSmallImageFile=small-100.png,small-150.png,small-200.png,small-250.png
@@ -81,6 +82,204 @@ Type: filesandordirs; Name: "{app}\python"
 Type: filesandordirs; Name: "{app}\__pycache__"
 
 [Code]
+{ ---------------------------------------------------------------- "How light?" page
+  Lite / Balanced / Full, then every feature with the RAM it adds (features.iss, made from island_feats.FEATURES).
+  Lite only drops the heavy things; the small ones stay on. The choice goes into install_choices.json, which the
+  island folds into island_settings.json on its next start. /MODE=lite|balanced|full for silent installs. }
+#include "features.iss"
+
+type
+  TMemoryStatusEx = record
+    dwLength: Cardinal;
+    dwMemoryLoad: Cardinal;
+    ullTotalPhys: Int64;
+    ullAvailPhys: Int64;
+    ullTotalPageFile: Int64;
+    ullAvailPageFile: Int64;
+    ullTotalVirtual: Int64;
+    ullAvailVirtual: Int64;
+    ullAvailExtendedVirtual: Int64;
+  end;
+
+function GlobalMemoryStatusEx(var Buf: TMemoryStatusEx): Boolean;
+  external 'GlobalMemoryStatusEx@kernel32.dll stdcall';
+
+var
+  LightPage: TWizardPage;
+  RbLite, RbBal, RbFull, RbKeep: TNewRadioButton;
+  Feats: TNewCheckListBox;
+  LbTotal, LbPc: TNewStaticText;
+  PcGB: Integer;
+
+function PcRamGB(): Integer;
+var
+  M: TMemoryStatusEx;
+begin
+  Result := 0;
+  M.dwLength := SizeOf(M);
+  if GlobalMemoryStatusEx(M) then
+    Result := Round(M.ullTotalPhys / 1073741824.0);
+end;
+
+function ModeKey(): String;
+begin
+  if RbLite.Checked then Result := 'lite'
+  else if RbFull.Checked then Result := 'full'
+  else Result := 'auto';
+end;
+
+function GB1(MB: Integer): String;
+begin
+  Result := Format('%d.%d', [(MB + 50) div 1000, ((MB + 50) mod 1000) div 100]);
+end;
+
+function PresetMB(Base: Integer; Lite, Desk: Boolean): Integer;
+var
+  I: Integer;
+begin
+  Result := Base;
+  for I := 0 to {#FEAT_N} - 1 do
+    if Desk or (I <> {#FEAT_DESK}) then
+      Result := Result + FeatMB(I, Lite);
+end;
+
+function EstimateMB(): Integer;
+var
+  I: Integer;
+begin
+  if RbLite.Checked then Result := {#W_base_lite}
+  else if RbFull.Checked then Result := {#W_base_full}
+  else Result := {#W_base_auto};
+  for I := 0 to {#FEAT_N} - 1 do
+    if Feats.Checked[I] then
+      Result := Result + FeatMB(I, RbLite.Checked);
+end;
+
+procedure UpdateTotal();
+var
+  MB: Integer;
+begin
+  Feats.ItemSubItem[{#FEAT_DESK}] := Format('+%d MB', [FeatMB({#FEAT_DESK}, RbLite.Checked)]);
+  if RbKeep.Visible and RbKeep.Checked then begin
+    LbTotal.Caption := 'Your current Island settings stay as they are.';
+    exit;
+  end;
+  MB := EstimateMB();
+  LbTotal.Caption := 'Island will use about ' + GB1(MB) + ' GB of RAM';
+  if PcGB > 0 then
+    LbTotal.Caption := LbTotal.Caption + Format('  (%d%% of this PC''s %d GB)', [(MB * 100 + PcGB * 512) div (PcGB * 1024), PcGB]);
+end;
+
+procedure PresetClick(Sender: TObject);
+var
+  Keep: Boolean;
+begin
+  Keep := RbKeep.Visible and RbKeep.Checked;
+  Feats.Enabled := not Keep;
+  if not Keep then
+    Feats.Checked[{#FEAT_DESK}] := not RbLite.Checked;       { Lite: no desktop widgets; the small things stay on }
+  UpdateTotal();
+end;
+
+procedure FeatClick(Sender: TObject);
+begin
+  UpdateTotal();
+end;
+
+function AddRadio(Caption: String): TNewRadioButton;
+begin
+  Result := TNewRadioButton.Create(LightPage);
+  Result.Parent := LightPage.Surface;
+  Result.Caption := Caption;
+  Result.Width := LightPage.SurfaceWidth;
+  Result.Height := ScaleY(17);
+  Result.OnClick := @PresetClick;
+end;
+
+procedure Relayout();
+var
+  Y: Integer;
+begin
+  Y := ScaleY(20);
+  RbKeep.Top := Y;
+  if RbKeep.Visible then Y := Y + ScaleY(21);
+  RbLite.Top := Y;
+  RbBal.Top := Y + ScaleY(21);
+  RbFull.Top := Y + ScaleY(42);
+  Feats.Top := Y + ScaleY(68);
+  LbTotal.Top := LightPage.SurfaceHeight - ScaleY(18);
+  Feats.Height := LbTotal.Top - Feats.Top - ScaleY(8);
+end;
+
+procedure InitializeWizard();
+var
+  Mode: String;
+begin
+  PcGB := PcRamGB();
+  LightPage := CreateCustomPage(wpSelectTasks, 'How light should Island be?',
+    'RAM each thing adds (about, after a few hours of use). Untick anything you don''t want; change it any time in Island Setup.');
+  LbPc := TNewStaticText.Create(LightPage);
+  LbPc.Parent := LightPage.Surface;
+  if PcGB > 0 then LbPc.Caption := Format('This PC has %d GB of RAM.', [PcGB]) else LbPc.Caption := '';
+  RbKeep := AddRadio('Keep my current settings (Island is already on this PC)');
+  RbKeep.Visible := False;
+  RbLite := AddRadio(Format('Lite: for 8-16 GB laptops. Lighter engine, no desktop widgets  (about %s GB)',
+    [GB1(PresetMB({#W_base_lite}, True, False))]));
+  RbBal := AddRadio(Format('Balanced: everything, sized for this PC  (about %s GB)', [GB1(PresetMB({#W_base_auto}, False, True))]));
+  RbFull := AddRadio(Format('Full: everything, and the player kept loaded so it pops out instantly  (about %s GB)',
+    [GB1(PresetMB({#W_base_full}, False, True))]));
+  Feats := TNewCheckListBox.Create(LightPage);
+  Feats.Parent := LightPage.Surface;
+  Feats.Left := 0;
+  Feats.Width := LightPage.SurfaceWidth;
+  AddFeatures(Feats);
+  Feats.OnClickCheck := @FeatClick;
+  LbTotal := TNewStaticText.Create(LightPage);
+  LbTotal.Parent := LightPage.Surface;
+  LbTotal.Font.Style := [fsBold];
+  LbTotal.Width := LightPage.SurfaceWidth;
+  Relayout();
+  Mode := Lowercase(ExpandConstant('{param:MODE|}'));
+  if Mode = 'lite' then RbLite.Checked := True
+  else if Mode = 'full' then RbFull.Checked := True
+  else if Mode = 'balanced' then RbBal.Checked := True
+  else if (PcGB > 0) and (PcGB <= 16) then RbLite.Checked := True
+  else if PcGB >= 32 then RbFull.Checked := True
+  else RbBal.Checked := True;
+  PresetClick(nil);
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = LightPage.ID) and FileExists(ExpandConstant('{app}\island_settings.json')) and not RbKeep.Visible then begin
+    RbKeep.Visible := True;                                  { an update: keeping what's there is the default }
+    RbKeep.Checked := True;
+    Relayout();
+    PresetClick(nil);
+  end;
+end;
+
+procedure WriteChoices();
+var
+  J: String;
+  I: Integer;
+begin
+  J := '{"ram_mode": "' + ModeKey() + '"';
+  for I := 0 to {#FEAT_N} - 1 do
+    J := J + ', ' + FeatJson(I, Feats.Checked[I]);
+  SaveStringToFile(ExpandConstant('{app}\install_choices.json'), J + '}', False);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then begin
+    if RbKeep.Visible and RbKeep.Checked then exit;
+    { silent update without /MODE: leave the settings alone }
+    if WizardSilent() and (ExpandConstant('{param:MODE|}') = '') and FileExists(ExpandConstant('{app}\island_settings.json')) then exit;
+    WriteChoices();
+  end;
+end;
+
 { Stops every program running from the Island folder (the island, its watchdog, Island Setup, Qt's web processes),
   so files can be replaced or removed. Nothing outside that folder is touched. }
 procedure StopIsland();

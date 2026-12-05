@@ -158,15 +158,72 @@ def schema_item(k):
 
 
 # ---------------------------------------------------------------------------- r74: lighter islands
-# What Lite turns off (the installer, Island Setup and Settings › Island › Memory all use this).
-LITE = dict(ram_mode="lite", desk=False, viz=False, artbg=False, buddy="off", motion="calm", glow=False, breathe=False,
-            rim=False, squig=False, digits=False, heatmap=False, screen=False, devbat=False, clips=False)
 # Chromium switches for ram_mode "lite": Chromium's low-end-device memory mode, and every page of the island shares one
 # page process (desktop widgets, pop-out player) instead of one each. (Qt splits these on spaces: no spaces inside one.)
 LITE_FLAGS = "--enable-low-end-device-mode --renderer-process-limit=1"
+
+# RAM in MB (private memory: the island + its web engine processes), "about" after a few hours of normal use.
+# Two sources: installer/measure.py on a clean 16 GB Windows PC (fresh start: island 140, each page 30-60, desktop widgets
+# +55 in their own page process vs +12 sharing Lite's one, the pre-loaded player +32, the small features ~4 together),
+# and an island running all day on a real PC (each page grows to 250-500 while music, lyrics and covers come and go;
+# Python side ~200 without QAWIFit/brain). Pages grow until the island resets them: Lite at 0.9 GB, Auto/16 GB at 1.5.
+# BASE = the island itself in each memory mode (Full = + the music player kept loaded for an instant pop-out).
+BASE_MB = dict(lite=450, auto=550, full=800)
+# Every feature the installer and Island Setup list, with its RAM. on/off = the settings behind it.
+FEATURES = [
+    dict(id="desk", t="Desktop widgets", d="clock, weather and music on your wallpaper", mb=250, mb_lite=100,
+         on=dict(desk=True), off=dict(desk=False)),
+    dict(id="viz", t="Live music bars", d="bars that move with your music", mb=25, on=dict(viz=True), off=dict(viz=False)),
+    dict(id="artbg", t="Album cover backdrop", d="the song's cover, blurred behind the island", mb=25,
+         on=dict(artbg=True), off=dict(artbg=False)),
+    dict(id="lyrics", t="Lyrics", d="synced lyrics for the song that's playing", mb=15, on=dict(lyrics="pill"), off=dict(lyrics="off")),
+    dict(id="look", t="Animations and glow", d="springy motion, rolling numbers, the glow near the mouse", mb=10,
+         on=dict(motion="springy", glow=True, digits=True, rim=True, squig=True),
+         off=dict(motion="calm", glow=False, breathe=False, digits=False, rim=False, squig=False)),
+    dict(id="buddy", t="Island buddy", d="the little orb that reacts to you", mb=5, on=dict(buddy="orb"), off=dict(buddy="off")),
+    dict(id="screen", t="Screen time", d="time per app, per day (never leaves the PC)", mb=5, on=dict(screen=True), off=dict(screen=False)),
+    dict(id="clips", t="Clipboard history", d="what you copied, searchable", mb=5, on=dict(clips=True), off=dict(clips=False)),
+    dict(id="devbat", t="Mouse and keyboard battery", d="2.4 GHz dongles", mb=5, on=dict(devbat=True), off=dict(devbat=False)),
+    dict(id="heatmap", t="12-week heatmap", d="your streak, day by day", mb=2, on=dict(heatmap=True), off=dict(heatmap=False)),
+]
+# Lite only drops the heavy things; everything small stays on.
+PRESETS = dict(lite=("lite", dict(desk=False)), balanced=("auto", {}), full=("full", {}))
+LITE = dict(ram_mode="lite", desk=False)
+
+
+def feature_on(vals, f):
+    """Is this feature on in these settings? (on = any of its settings differs from its off value)"""
+    return any(vals.get(k, DEFAULTS.get(k)) != v for k, v in f["off"].items())
+
+
+def ram_estimate(mode, on):
+    """MB for a ram_mode (auto/lite/full) + {feature id: on} (the same sum the installer page does)."""
+    m = mode if mode in BASE_MB else "auto"
+    return BASE_MB[m] + sum((f.get("mb_lite", f["mb"]) if m == "lite" else f["mb"]) for f in FEATURES if on.get(f["id"]))
+
+
+def iss_code():
+    """Pascal for the installer's "How light?" page (installer/features.iss, made by build.ps1 from FEATURES)."""
+    q = lambda t: "'" + str(t).replace("'", "''") + "'"
+    js = lambda d: ", ".join(json.dumps(k) + ": " + json.dumps(v) for k, v in d.items())
+    out = ["{ made by installer/build.ps1 from island_feats.FEATURES: don't edit by hand }",
+           f"#define W_base_lite {BASE_MB['lite']}", f"#define W_base_auto {BASE_MB['auto']}", f"#define W_base_full {BASE_MB['full']}",
+           f"#define FEAT_N {len(FEATURES)}", f"#define FEAT_DESK {[f['id'] for f in FEATURES].index('desk')}",
+           "", "procedure AddFeatures(L: TNewCheckListBox);", "begin"]
+    for f in FEATURES:
+        out.append(f"  L.AddCheckBox({q(f['t'] + ': ' + f['d'])}, {q('+' + str(f['mb']) + ' MB')}, 0, True, True, False, False, nil);")
+    out += ["end;", "", "function FeatMB(I: Integer; Lite: Boolean): Integer;", "begin", "  Result := 0;", "  case I of"]
+    for i, f in enumerate(FEATURES):
+        out.append(f"    {i}: if Lite then Result := {f.get('mb_lite', f['mb'])} else Result := {f['mb']};")
+    out += ["  end;", "end;", "", "function FeatJson(I: Integer; IsOn: Boolean): String;", "begin", "  Result := '';", "  case I of"]
+    for i, f in enumerate(FEATURES):
+        out.append(f"    {i}: if IsOn then Result := {q(js(f['on']))} else Result := {q(js(f['off']))};")
+    out += ["  end;", "end;", ""]
+    return "\n".join(out)
+
+
 # Settings Island Setup may change on a running island (over its socket)
-SETUP_KEYS = {"weather", "prayer", "ram_mode", "desk", "viz", "artbg", "lyrics", "buddy", "motion", "glow", "breathe",
-              "rim", "squig", "digits", "heatmap", "screen", "devbat", "clips", "mirror_whatsapp", "mirror_phone"}
+SETUP_KEYS = {"weather", "prayer", "ram_mode"} | {k for f in FEATURES for k in f["on"]} | {k for f in FEATURES for k in f["off"]}
 
 
 def apply_install_choices():

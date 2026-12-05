@@ -65,6 +65,9 @@ foreach ($p in "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFi
     if (-not $iscc -and (Test-Path $p)) { $iscc = $p }
 }
 if (-not $iscc) { throw "Inno Setup 6 not found (choco install innosetup)" }
+# the "How light?" page's features + RAM numbers come from island_feats.FEATURES (installer/features.iss)
+& $py -c "import sys; sys.path.insert(0, sys.argv[1]); import island_feats as f; open(sys.argv[2], 'w', newline='\r\n').write(f.iss_code())" $root "$PSScriptRoot\features.iss"
+if ($LASTEXITCODE) { throw "could not write features.iss" }
 & $iscc "/DAppVersion=$Version" "/DBuildDir=$work" "$PSScriptRoot\island.iss"
 if ($LASTEXITCODE) { throw "ISCC failed" }
 $exe = Get-Item "$work\out\Island-Setup.exe"

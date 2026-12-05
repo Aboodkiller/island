@@ -82,7 +82,7 @@ for name, st in RUNS:
                     break
         except OSError:
             pass
-    time.sleep(40)                                       # let it settle (widgets, first data, first trims)
+    time.sleep(90)                                       # let it settle (widgets, first data, first trims)
     samples = []
     for _ in range(5):
         samples.append(tree(p))
