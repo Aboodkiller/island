@@ -3516,6 +3516,9 @@ class Host(QWidget):
                 QTimer.singleShot(8000, self.pop_warm_check)
             self.push_settings()
             self.push_data()
+            if not getattr(self, "_setup_checked", False):
+                self._setup_checked = True
+                QTimer.singleShot(2500, self.first_run_setup)
             if self.media.last:
                 self._art_sent = None            # fresh page: send the full cover
                 self.push_media(self.media.last)
@@ -4563,12 +4566,16 @@ class Host(QWidget):
 
         cfg = m.health.water_cfg if m.health.ok else {}
         goal = m.health.goal_ml(today) if m.health.ok else 0
-        if goal:
+        try:
+            every_min = int(cfg.get("remind_every_min", 60))
+        except (TypeError, ValueError):
+            every_min = 60
+        if goal and every_min > 0:                      # r73: 0 = no water reminders (Island Setup's "never")
             win = cfg.get("window", ["10:00", "00:00"])
             s, e = m.at(today, win[0]), m.at(today, win[1])
             if e <= s:
                 e += core.DAY
-            every = dt.timedelta(minutes=int(cfg.get("remind_every_min", 60)))
+            every = dt.timedelta(minutes=max(10, every_min))
             ml, _ = m.water(today)      # live QAWIFit total when connected, else the plan log
             t = s
             while t <= e:
@@ -4630,6 +4637,8 @@ class Host(QWidget):
             self.reload_all()
         elif what == "restart":
             self.restart()
+        elif what == "setup":
+            self.open_setup()
         elif what == "quit":
             QApplication.quit()
         elif what == "dock" and arg in ("top", "left", "right"):
@@ -4655,6 +4664,7 @@ class Host(QWidget):
             QMenu::separator { height: 1px; background: rgba(255,255,255,25); margin: 5px 8px; }""")
         mn.addAction("Open panel", lambda: self.js("mode", "panel"))
         mn.addAction("Settings", lambda: self.js("openTab", "Settings"))
+        mn.addAction("Set up my day…  (city, week, meals, gym, study)", self.open_setup)
         mn.addAction("Command bar  (Win+Alt+Space)", lambda: self.open_cmd(""))
         mn.addAction("Test notification", self.test_toast)
         a = QAction("Compact island", mn, checkable=True)
@@ -4748,6 +4758,61 @@ class Host(QWidget):
     def reload_all(self):
         self.view.reload()
         self.ready = False
+
+    # ---------------------------------------------------------- r73: Island Setup (island_setup.py, no AI needed)
+    def open_setup(self):
+        p = os.path.join(HERE, "island_setup.py")
+        if not os.path.exists(p):
+            return self.hud("info", "Setup isn't in this copy", r="update the island first", ms=2600)
+        exe = sys.executable
+        if WIN and os.path.basename(exe).lower() == "python.exe":
+            w = os.path.join(os.path.dirname(exe), "pythonw.exe")
+            exe = w if os.path.exists(w) else exe
+        ok = QProcess.startDetached(exe, [p], HERE)
+        ok = ok[0] if isinstance(ok, tuple) else ok
+        print("setup: opened" if ok else f"setup: could not start {exe}")
+
+    def first_run_setup(self):
+        """A fresh copy from GitHub (plans still the templates): open Setup once by itself."""
+        if self.state.get("setup_seen") or not island_update.shared():
+            return
+        try:
+            fresh = str((self.model.health.data or {}).get("updated_by", "")).strip().lower() == "template"
+        except Exception:
+            fresh = False
+        self.state["setup_seen"] = True
+        self.save_state()
+        if fresh:
+            print("setup: fresh copy -> opening Island Setup")
+            self.open_setup()
+
+    def ipc_line(self, raw):
+        """One JSON line on the single-instance socket (Island Setup talks to the running island this way)."""
+        try:
+            j = json.loads(raw)
+        except ValueError:
+            return False
+        do = j.get("do") if isinstance(j, dict) else None
+        print("ipc:", do)
+        if do == "open":
+            self.js("mode", "panel")
+        elif do == "reload":                         # plans are read again now, not at the next 30 s check
+            self.push_data()
+            if self.life is not None:
+                self.push_life()
+        elif do == "set" and j.get("k") in ("weather", "prayer"):
+            self.set_setting(j["k"], bool(j.get("v")))
+            self.push_settings()
+        elif do == "big" and self.life is not None:
+            t, d = str(j.get("title") or "")[:40], str(j.get("date") or "")
+            self.life.set_big(t or None, d if re.match(r"^\d{4}-\d{2}-\d{2}$", d) else None)
+            self.push_life()
+            self.push_data()
+        elif do == "restart":
+            QTimer.singleShot(250, self.restart)
+        elif do == "setup":
+            self.open_setup()
+        return True
 
     def test_toast(self):
         m = self.model
@@ -8874,8 +8939,23 @@ def main():
 
     def on_conn():
         c = server.nextPendingConnection()
-        if c:
-            c.readyRead.connect(lambda: (c.readAll(), host.js("mode", "panel")))
+        if not c:
+            return
+        buf = [b""]
+
+        def got():
+            buf[0] += bytes(c.readAll())
+            if not buf[0].lstrip().startswith(b"{"):       # "open" from a second island being started
+                buf[0] = b""
+                host.js("mode", "panel")
+                return
+            *lines, buf[0] = buf[0].split(b"\n")
+            for ln in lines:
+                if ln.strip():
+                    host.ipc_line(ln.decode("utf-8", "replace"))
+                    c.write(b'{"ok":true}\n')
+            c.flush()
+        c.readyRead.connect(got)
     server.newConnection.connect(on_conn)
     host.show()
     sys.exit(app.exec())

@@ -3,7 +3,7 @@ island_day.py - the day's rhythm (round 5): prayer times (Aladhan, method 23 = J
 month so it works offline), adhan / Jumu'ah / adhkar reminders, Ramadan mode, morning briefing (with a sleep estimate
 from the PC's idle gap), night recap, bedtime nudge, stand-up nudge.
 
-Files (island folder): prayer_cache.json  {"YYYY-MM": {"YYYY-MM-DD": {"Fajr": "05:30", ..., "hijri": [d, m, y]}}}
+Files (island folder): prayer_cache.json  {"_where": [lat, lon, method], "YYYY-MM": {"YYYY-MM-DD": {"Fajr": "05:30", ..., "hijri": [d, m, y]}}}
                        day_log.json       {"YYYY-MM-DD": {"sleep_min": n, "brief": true, "recap": true, ...}}
 """
 
@@ -41,6 +41,11 @@ class Prayer:
     def __init__(self, lat, lon, method=23):
         self.lat, self.lon, self.method = lat, lon, int(method)   # 23 = Jordan (Awqaf); see aladhan.com for others
         self.cache = _load(CACHE)
+        where = [round(float(lat), 3), round(float(lon), 3), self.method]
+        if self.cache.get("_where") != where:          # r73: another city or method (Island Setup): those months were for elsewhere
+            if any(not k.startswith("_") for k in self.cache):
+                print("prayer times: new place or method -> fetching again")
+            self.cache = {"_where": where}
         self.lock = threading.Lock()
         self.busy = set()
 
@@ -61,8 +66,8 @@ class Prayer:
             raise ValueError(f"only {len(days)} days")
         with self.lock:
             self.cache[f"{y}-{m:02d}"] = days
-            keep = sorted(self.cache)[-3:]                     # this month, next month, last month
-            self.cache = {k: self.cache[k] for k in keep}
+            keep = sorted(k for k in self.cache if not k.startswith("_"))[-3:]   # this month, next month, last month
+            self.cache = dict({k: self.cache[k] for k in keep}, _where=self.cache.get("_where"))
             _write(CACHE, self.cache)
         return days
 

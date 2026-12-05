@@ -1,0 +1,70 @@
+name: installer
+# Builds Island-Setup.exe on Windows, installs it for real, checks the island starts, uninstalls it,
+# then publishes it as the latest release: https://github.com/Aboodkiller/island/releases/latest/download/Island-Setup.exe
+on:
+  push:
+    branches: [main]
+    paths:
+      - "installer/**"
+      - ".github/workflows/installer.yml"
+      - "requirements.txt"
+      - "island_setup.py"
+      - "island_setup_page.py"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: installer
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          choco upgrade innosetup -y --no-progress
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "ISCC not found" }
+          (Get-Item $iscc).VersionInfo.ProductVersion
+
+      - name: Build
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./installer/build.ps1 -Version "1.$(Get-Date -Format 'yyyy.MMdd').${{ github.run_number }}"
+
+      - name: Smoke test
+        shell: pwsh
+        run: ./installer/smoke.ps1 -Exe build/out/Island-Setup.exe
+
+      - name: Logs
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force build/smoke | Out-Null
+          $files = @(Get-ChildItem build/smoke -File | ForEach-Object { $_.FullName })
+          gh release delete installer-logs --yes --cleanup-tag 2>$null
+          $global:LASTEXITCODE = 0
+          if ($files.Count) {
+            gh release create installer-logs @files --prerelease --target "${{ github.sha }}" --title "Installer test logs" --notes "Logs from the last installer build (${{ job.status }})."
+          }
+
+      - name: Publish
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete installer --yes --cleanup-tag 2>$null
+          $global:LASTEXITCODE = 0
+          $notes = "Download **Island-Setup.exe** and run it. No Python or anything else needed.`n`nWindows may say *Windows protected your PC*: click **More info** then **Run anyway** (the installer isn't code-signed).`n`nBuilt from ${{ github.sha }}."
+          gh release create installer build/out/Island-Setup.exe --latest --target "${{ github.sha }}" --title "Island installer" --notes $notes

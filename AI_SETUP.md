@@ -20,6 +20,16 @@ handed over clean: every plan file here is a **template**, so the job is to repl
   one at a time, show them where it appeared, and stop when they've had enough — they can come back later.
 
 ## 1. Install (Windows 10/11)
+**Easiest:** the installer, [Island-Setup.exe](https://github.com/Aboodkiller/island/releases/latest/download/Island-Setup.exe)
+(no admin, brings its own Python, installs to `%LOCALAPPDATA%\Island`). Then the user's Python is
+`%LOCALAPPDATA%\Island\python\python.exe`: use that one for `pip` and for running anything here.
+
+**Island Setup** (`island_setup.py`, Start menu → Island Setup, or right-click the island → Set up) already asks for the
+city, the weekly timetable, meals, water, vitamins, gym, study plan and the big countdown, and writes the files below.
+If the user has run it, start from what's there: don't redo those parts, just add what Setup doesn't cover (apps,
+deadlines, habits, mocks, `by_day` meal variations, exams…). If they haven't, you can simply tell them to open it.
+
+Without the installer:
 1. Python 3.12+ from python.org, with **"Add python.exe to PATH"** ticked. Check: `python --version`.
 2. Put this folder somewhere permanent, **outside OneDrive**: `C:\island` is best (the island rewrites small files every
    few seconds and OneDrive would sync them constantly). Don't run it from Downloads or a zip.

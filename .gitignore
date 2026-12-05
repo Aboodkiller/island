@@ -34,3 +34,5 @@ update.json
 *.orig
 *.rej
 qtfix/
+# installer build output (installer/build.ps1)
+/build/

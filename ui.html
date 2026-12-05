@@ -3831,7 +3831,7 @@ function dayStrip(v) {
 function welcomeCard() {          // simple mode, first days: the 4 things worth knowing, then it goes away
   const V = S.settings && S.settings.values; if (!V || !V.simple || V.welcomed) return "";
   const r = (ic, a, b) => `<div class="wlr"><span class="wli">${hico(ic, 17)}</span><div class="col"><b>${a}</b><span>${b}</span></div></div>`;
-  return `<div class="welc"><div class="row"><b class="wlt">New here? 4 things, that's it</b><div class="sp"></div><span class="sbig ok" data-a="set" data-v="welcomed" data-x="true">Got it</span></div>
+  return `<div class="welc"><div class="row"><b class="wlt">New here? 4 things, that's it</b><div class="sp"></div><span class="sbig" data-a="im" data-v="setup">Set up my day</span><span class="sbig ok" data-a="set" data-v="welcomed" data-x="true">Got it</span></div>
     ${r("cursor", "Hover the island", "a quick look: music, next thing, widgets")}${r("cal", "Click it", "your whole day, tick things off")}
     ${r("grid", "Right-click it", "quick settings: move it, restart, quit")}${r("kbd", "Win + Alt + Space", "type anything: <i>timer 25</i> · <i>water 500</i> · <i>big exam 20 jan</i>")}</div>`;
 }
@@ -5110,7 +5110,7 @@ function renderIMenu() {
     if (devOn() || dash >= 0) h += `<div class="imr"><span>Dashboard</span>${seg("dash", [[-1, "Off"]].concat(scr.map(x => [x.i, `On ${x.i + 1}`])), dash)}</div>`;
   }
   h += `<div class="imt">${tg("compact", "Compact")}${tg("follow", "Follow the mouse")}${tg("autohide", "Auto-hide")}</div>
-    <div class="imf">${devOn() ? `<span data-a="im" data-v="refresh">${hico("redo", 14)}Refresh</span>` : ""}<span data-a="im" data-v="restart">${hico("bolt", 14)}Restart</span>${devOn() ? `<span data-a="im" data-v="test">${hico("bell", 14)}Test</span>` : ""}<span class="q ${S.qArm > Date.now() ? "arm" : ""}" data-a="im" data-v="quit">${S.qArm > Date.now() ? "Tap again" : "Quit"}</span></div></div>`;
+    <div class="imf">${devOn() ? `<span data-a="im" data-v="refresh">${hico("redo", 14)}Refresh</span>` : ""}<span data-a="im" data-v="setup">${hico("spark", 14)}Set up</span><span data-a="im" data-v="restart">${hico("bolt", 14)}Restart</span>${devOn() ? `<span data-a="im" data-v="test">${hico("bell", 14)}Test</span>` : ""}<span class="q ${S.qArm > Date.now() ? "arm" : ""}" data-a="im" data-v="quit">${S.qArm > Date.now() ? "Tap again" : "Quit"}</span></div></div>`;
   $("L-imenu").innerHTML = h;
   const el = $("L-imenu").firstElementChild;
   el.style.height = "auto"; el.style.width = (S.dock !== "top" ? 360 : 400) + "px";
