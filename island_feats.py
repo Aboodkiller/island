@@ -131,6 +131,8 @@ SCHEMA = [
         dict(k="watchdog", t="Auto-restart if it crashes", type="bool"),
         dict(k="live_reload", t="Live-reload the look", type="bool"),
         dict(k="update_toast", t="Update toasts", type="bool"),
+        dict(k="ram_mode", t="Memory", d="Lite = for 8–16 GB laptops: smaller page limits, no pre-loaded player, lighter "
+             "web engine. Restart the island after changing it", type="choice", opts=[["auto", "Auto"], ["lite", "Lite"], ["full", "Full"]]),
         dict(k="ram_trim", t="Trim RAM when idle", type="bool"),
         dict(k="backups", t="Weekly backup", type="bool"),
         dict(k="restart", t="Restart island", type="button", label="Restart"),
@@ -139,7 +141,7 @@ SCHEMA = [
     ]),
 ]
 
-DEFAULTS = dict(dev=False, simple=True, welcomed=False, auto_update=True, shape="notch", rim=True, pet=True, buddy="orb", desk=True, weather=False, split=True, devbat=True, squig=True, voice=False, voice_key="rctrl", wake=True, voice_model="base", brain="off", lan=False, deck_usb=False, checkin=False, mirror_whatsapp=True, mirror_phone=True, mirror_discord=False, mirror_outlook=False, quiet="off", wx_alerts=True, screen=True, prayer=True, adhkar=False, brief=True, recap=False, bedtime="00:00", stretch=False, block=False, guard=True, next_nudge=True, autohide=False, player="pill", follow=True, watchdog=True, live_reload=True, update_toast=True, ram_trim=True, backups=True,
+DEFAULTS = dict(ram_mode="auto", dev=False, simple=True, welcomed=False, auto_update=True, shape="notch", rim=True, pet=True, buddy="orb", desk=True, weather=False, split=True, devbat=True, squig=True, voice=False, voice_key="rctrl", wake=True, voice_model="base", brain="off", lan=False, deck_usb=False, checkin=False, mirror_whatsapp=True, mirror_phone=True, mirror_discord=False, mirror_outlook=False, quiet="off", wx_alerts=True, screen=True, prayer=True, adhkar=False, brief=True, recap=False, bedtime="00:00", stretch=False, block=False, guard=True, next_nudge=True, autohide=False, player="pill", follow=True, watchdog=True, live_reload=True, update_toast=True, ram_trim=True, backups=True,
                 theme="default", pillstyle="clean", font="geist", scale=1.0, motion="springy", icons=True, digits=True, glow=True,
                 accent=True, bump=True, breathe=False, heatmap=True, glass=False,
                 viz=True, lyrics="pill", artbg=True, sounds="soft", sound_vol=0.65, confetti=True,
@@ -153,6 +155,52 @@ def schema_item(k):
             if it["k"] == k:
                 return it
     return None
+
+
+# ---------------------------------------------------------------------------- r74: lighter islands
+# What Lite turns off (the installer, Island Setup and Settings › Island › Memory all use this).
+LITE = dict(ram_mode="lite", desk=False, viz=False, artbg=False, buddy="off", motion="calm", glow=False, breathe=False,
+            rim=False, squig=False, digits=False, heatmap=False, screen=False, devbat=False, clips=False)
+# Chromium switches for ram_mode "lite": Chromium's low-end-device memory mode, and every page of the island shares one
+# page process (desktop widgets, pop-out player) instead of one each. (Qt splits these on spaces: no spaces inside one.)
+LITE_FLAGS = "--enable-low-end-device-mode --renderer-process-limit=1"
+# Settings Island Setup may change on a running island (over its socket)
+SETUP_KEYS = {"weather", "prayer", "ram_mode", "desk", "viz", "artbg", "lyrics", "buddy", "motion", "glow", "breathe",
+              "rim", "squig", "digits", "heatmap", "screen", "devbat", "clips", "mirror_whatsapp", "mirror_phone"}
+
+
+def apply_install_choices():
+    """install_choices.json (written by the installer: Lite / Balanced / Full + the boxes ticked) goes into
+    island_settings.json once, then moves to backups/ (kept, never deleted)."""
+    src = os.path.join(HERE, "install_choices.json")
+    if not os.path.exists(src):
+        return None
+    try:
+        with open(src, encoding="utf-8-sig") as f:
+            ch = json.load(f)
+        if not isinstance(ch, dict):
+            raise ValueError("not an object")
+        vals = {}
+        try:
+            with open(SETTINGS_FILE, encoding="utf-8") as f:
+                vals = json.load(f)
+        except FileNotFoundError:
+            pass
+        vals.update({k: v for k, v in ch.items() if k in DEFAULTS or k == "ram_mode"})
+        tmp = SETTINGS_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(vals, f, indent=1)
+        os.replace(tmp, SETTINGS_FILE)
+        print("settings: installer choices applied:", ", ".join(f"{k}={v}" for k, v in ch.items()))
+    except Exception as e:
+        print("settings: install_choices.json:", e)
+        ch = None
+    try:
+        os.makedirs(BACKUPS, exist_ok=True)
+        shutil.move(src, os.path.join(BACKUPS, f"install_choices-{dt.datetime.now():%Y%m%d-%H%M%S}.json"))
+    except OSError as e:
+        print("settings: could not move install_choices.json:", e)
+    return ch
 
 
 def load_settings():

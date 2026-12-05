@@ -51,6 +51,12 @@ if (-not (Select-String -Path "$logs\island.log" -Pattern "setup: opened" -Quiet
 $tb = Select-String -Path "$logs\island.log" -Pattern "Traceback" -SimpleMatch
 if ($tb) { Write-Warning "island.log has $($tb.Count) traceback(s), see the log" }
 
+Write-Host "== RAM per feature (installer/measure.py)"
+& $py (Join-Path $PSScriptRoot "measure.py") $Dir "$logs\measure.json" *> "$logs\measure.log"
+Get-Content "$logs\measure.log" | Select-Object -Last 20
+if ($LASTEXITCODE) { Write-Warning "measure.py failed (see measure.log)" }
+Stop-Island
+
 Write-Host "== Uninstall (silent: keeps plans)"
 Start-Process (Join-Path $Dir "unins000.exe") -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait | Out-Null
 for ($i = 0; $i -lt 60 -and (Test-Path (Join-Path $Dir "python")); $i++) { Start-Sleep -Seconds 2 }

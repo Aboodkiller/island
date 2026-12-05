@@ -2390,12 +2390,15 @@ class Host(QWidget):
             self.ram_gb = psutil.virtual_memory().total / 2**30
         except Exception:
             self.ram_gb = 32
-        self.low_ram = self.ram_gb < 20
+        self.ram_mode = self.settings.get("ram_mode", "auto")
+        self.lite = self.ram_mode == "lite"
+        self.low_ram = self.lite or (self.ram_mode != "full" and self.ram_gb < 20)
         self._press_at = 0
-        print(f"ram: {self.ram_gb:.0f} GB" + (" -> low-RAM mode (page limit 1.5 GB, trim every 5 min)" if self.low_ram else ""))
+        print(f"ram: {self.ram_gb:.0f} GB · mode {self.ram_mode}" + (" -> Lite (page limit 0.9 GB, trim every 3 min)" if self.lite else
+              " -> low-RAM mode (page limit 1.5 GB, trim every 5 min)" if self.low_ram else ""))
         self.trim_timer = QTimer(self)    # give idle RAM back to Windows
         self.trim_timer.timeout.connect(self.trim)
-        self.trim_timer.start((5 if self.low_ram else 10) * 60_000)
+        self.trim_timer.start((3 if self.lite else 5 if self.low_ram else 10) * 60_000)
         self.rguard_timer = QTimer(self)  # the page process's memory (see renderer_guard)
         self.rguard_timer.timeout.connect(self.renderer_guard)
         self.rguard_timer.start(60_000)
@@ -4800,8 +4803,9 @@ class Host(QWidget):
             self.push_data()
             if self.life is not None:
                 self.push_life()
-        elif do == "set" and j.get("k") in ("weather", "prayer"):
-            self.set_setting(j["k"], bool(j.get("v")))
+        elif do == "set" and j.get("k") in feats.SETUP_KEYS:
+            it = feats.schema_item(j["k"]) or {}
+            self.set_setting(j["k"], bool(j.get("v")) if it.get("type") == "bool" else j.get("v"))
             self.push_settings()
         elif do == "big" and self.life is not None:
             t, d = str(j.get("title") or "")[:40], str(j.get("date") or "")
@@ -8372,13 +8376,13 @@ class Host(QWidget):
             try:
                 import psutil
                 dp = k.page.renderProcessPid()
-                if dp and dp != pid and psutil.Process(dp).memory_info().private > (600 if low else 900) * 2**20:
+                if dp and dp != pid and psutil.Process(dp).memory_info().private > (400 if self.lite else 600 if low else 900) * 2**20:
                     print("mem: desktop widgets page too big -> reloading it")
                     k.ready = False
                     k.view.reload()
             except Exception:
                 pass
-        soft, pill_max, hard_max = (1500, 2500, 4000) if low else (2500, 4000, 6000)
+        soft, pill_max, hard_max = (900, 1500, 2500) if self.lite else (1500, 2500, 4000) if low else (2500, 4000, 6000)
         if mb < soft:
             return
         quiet = self.mode == "pill" and not self.toasts and idle_seconds() > 90
@@ -8477,10 +8481,10 @@ class Host(QWidget):
                 ram = psutil.virtual_memory().percent
             except Exception:
                 ram = 0
-            tight = ram >= 75
-            if not tight and idle_seconds() < 600:
+            tight = ram >= (60 if self.lite else 75)
+            if not tight and idle_seconds() < (300 if self.lite else 600):
                 return
-            if time.time() - self._trim_at < (300 if tight else 1800):
+            if time.time() - self._trim_at < (180 if self.lite else 300 if tight else 1800):
                 return
         self._trim_at = time.time()
         freed = feats.trim_memory()
@@ -8897,6 +8901,16 @@ def main():
     if "--remove-startup" in sys.argv:
         return remove_startup()
     os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-logging --disable-renderer-accessibility")
+    try:
+        feats.apply_install_choices()
+    except Exception as e:
+        print("install choices:", e)
+    ram_mode = feats.load_settings().get("ram_mode", "auto")
+    if ram_mode == "lite":                # r74: lighter web engine (see island_feats.LITE_FLAGS)
+        os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] += " " + feats.LITE_FLAGS
+    if os.environ.get("ISLAND_EXTRA_FLAGS"):          # installer/measure.py tries switches with this
+        os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] += " " + os.environ["ISLAND_EXTRA_FLAGS"]
+    print(f"ram mode: {ram_mode}" + (f" (chromium: {feats.LITE_FLAGS})" if ram_mode == "lite" else ""))
     # Qt WebEngine's V8 never starts a garbage collection because of allocations, so the page process grew ~100 MB a
     # minute with garbage (QTBUG-150562). --expose-gc lets ui.html collect it itself every 15 s (window.gc).
     if "--js-flags" not in os.environ["QTWEBENGINE_CHROMIUM_FLAGS"]:
