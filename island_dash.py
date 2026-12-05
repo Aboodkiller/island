@@ -33,6 +33,11 @@ def main():
     url, sx, sy, zoom, gpu = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), float(sys.argv[4]), int(sys.argv[5])
     if gpu >= 0:
         os.environ["QT_D3D_ADAPTER_INDEX"] = str(gpu)
+    # r71: present the old way (copy, not flip). In Ultimate the NVIDIA drives the laptop panel, and a flip-model window there
+    # is put on a hardware overlay plane (MPO), which the driver gets wrong: black bands rolling over the dashboard like a
+    # wave. A copy-model window never goes on an overlay plane. ISLAND_DASH_FLIP=1 brings the flip model back.
+    if os.environ.get("ISLAND_DASH_FLIP") != "1":
+        os.environ["QT_D3D_NO_FLIP"] = "1"
     os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-logging --disable-renderer-accessibility")
 
     from PySide6.QtCore import Qt, QTimer, QUrl, QObject, Signal
@@ -125,6 +130,7 @@ def main():
         w.setGeometry(s.availableGeometry())
         front()
 
+    out("log present: " + ("flip model" if os.environ.get("QT_D3D_NO_FLIP") != "1" else "copy model (no overlay planes)"))
     w.create()                                # put the window on that screen first (its own scaling), then size it
     fit()
     w.show()
