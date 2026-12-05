@@ -2667,6 +2667,8 @@ class Host(QWidget):
         scrs = QGuiApplication.screens()
         here = self.screen()
         other = next((x for x in scrs if self.skey(x) != self.skey(here)), None)
+        if self.mode != "pill":
+            self.js("mode", "pill")           # r76: the open panel would sit on top of the dashboard
         self.set_dash(other or here)          # r76: one screen: over everything on it (Esc or ✕ closes it)
 
     def dash_zoom(self):
