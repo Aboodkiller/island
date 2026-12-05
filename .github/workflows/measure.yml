@@ -1,12 +1,11 @@
 name: measure
 # RAM per feature: installs the latest beta build on a clean Windows PC and runs installer/measure.py.
 # Results: the "ram-measurements" pre-release (measure.log / measure.json). They feed island_feats.WEIGHTS.
+# Runs after each successful installer build (and by hand); it never fails the build or marks itself failed.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "installer/measure.py"
-      - ".github/workflows/measure.yml"
+  workflow_run:
+    workflows: [installer]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -14,11 +13,13 @@ permissions:
 
 jobs:
   measure:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Install the latest installer
+        continue-on-error: true
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -27,6 +28,7 @@ jobs:
           $p = Start-Process build\Island-Setup.exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=C:\IslandTest", "/MERGETASKS=!startup", "/MODE=balanced" -Wait -PassThru
           if ($p.ExitCode) { throw "install failed" }
       - name: Measure
+        continue-on-error: true
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force build\m | Out-Null
@@ -39,6 +41,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete ram-measurements --yes --cleanup-tag 2>$null
+          gh release delete ram-measurements --yes 2>$null
           $global:LASTEXITCODE = 0
           $files = @(Get-ChildItem build\m -File | ForEach-Object { $_.FullName })
-          if ($files.Count) { gh release create ram-measurements @files --prerelease --target "${{ github.sha }}" --title "RAM measurements" --notes "installer/measure.py on a clean Windows PC." }
+          if ($files.Count) { gh release create ram-measurements @files --draft --target "${{ github.sha }}" --title "RAM measurements" --notes "installer/measure.py on a clean Windows PC." }

@@ -58,9 +58,10 @@ jobs:
           if (Test-Path build-output.log) { Copy-Item build-output.log build/smoke/build.log }
           $files = @(Get-ChildItem build/smoke -File | ForEach-Object { $_.FullName })
           gh release delete installer-logs --yes --cleanup-tag 2>$null
+          gh release delete installer-logs --yes 2>$null
           $global:LASTEXITCODE = 0
           if ($files.Count) {
-            gh release create installer-logs @files --prerelease --target "${{ github.sha }}" --title "Installer test logs" --notes "Logs from the last installer build (${{ job.status }})."
+            gh release create installer-logs @files --draft --target "${{ github.sha }}" --title "Installer test logs" --notes "Logs from the last installer build (${{ job.status }})."
           }
 
       - name: Publish (beta)
