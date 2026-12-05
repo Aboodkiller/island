@@ -1,5 +1,5 @@
 name: measure
-# RAM per feature: installs the latest installer build on a clean Windows PC and runs installer/measure.py.
+# RAM per feature: installs the latest beta build on a clean Windows PC and runs installer/measure.py.
 # Results: the "ram-measurements" pre-release (measure.log / measure.json). They feed island_feats.WEIGHTS.
 on:
   push:
@@ -23,7 +23,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download installer -p Island-Setup.exe -D build
+          gh release download beta -p Island-Setup.exe -D build
           $p = Start-Process build\Island-Setup.exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=C:\IslandTest", "/MERGETASKS=!startup", "/MODE=balanced" -Wait -PassThru
           if ($p.ExitCode) { throw "install failed" }
       - name: Measure

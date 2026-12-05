@@ -4,7 +4,7 @@ A Dynamic-Island-style widget for Windows: your day plan, study blocks, gym, wat
 volume/brightness, timers, notifications, desktop widgets and a phone remote, all in one pill at the top of the screen.
 
 ## Install (Windows 10/11)
-1. Download **[Island-Setup.exe](https://github.com/Aboodkiller/island/releases/latest/download/Island-Setup.exe)** and run it.
+1. Download **[Island-Setup.exe](https://github.com/Aboodkiller/island/releases/download/beta/Island-Setup.exe)** and run it.
 2. Windows may say *"Windows protected your PC"*: click **More info**, then **Run anyway** (the installer isn't code-signed).
 3. Click through: Next, Install, Finish. No admin rights, and no Python or anything else to install first: it brings its own.
 4. **How light?** The installer lists everything Island can do with the RAM each thing adds. **Lite** (picked by itself on

@@ -20,7 +20,7 @@ handed over clean: every plan file here is a **template**, so the job is to repl
   one at a time, show them where it appeared, and stop when they've had enough — they can come back later.
 
 ## 1. Install (Windows 10/11)
-**Easiest:** the installer, [Island-Setup.exe](https://github.com/Aboodkiller/island/releases/latest/download/Island-Setup.exe)
+**Easiest:** the installer, [Island-Setup.exe](https://github.com/Aboodkiller/island/releases/download/beta/Island-Setup.exe)
 (no admin, brings its own Python, installs to `%LOCALAPPDATA%\Island`). Then the user's Python is
 `%LOCALAPPDATA%\Island\python\python.exe`: use that one for `pip` and for running anything here.
 

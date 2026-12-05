@@ -1,6 +1,6 @@
 name: installer
 # Builds Island-Setup.exe on Windows, installs it for real, checks the island starts, uninstalls it,
-# then publishes it as the latest release: https://github.com/Aboodkiller/island/releases/latest/download/Island-Setup.exe
+# then publishes it as the beta pre-release: https://github.com/Aboodkiller/island/releases/download/beta/Island-Setup.exe
 on:
   push:
     branches: [main]
@@ -34,11 +34,15 @@ jobs:
           if (-not (Test-Path $iscc)) { throw "ISCC not found" }
           (Get-Item $iscc).VersionInfo.ProductVersion
 
+      - name: Version
+        shell: pwsh
+        run: '"ISLAND_VERSION=0.9.${{ github.run_number }}" >> $env:GITHUB_ENV'
+
       - name: Build
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: ./installer/build.ps1 -Version "1.$(Get-Date -Format 'yyyy.MMdd').${{ github.run_number }}" *>&1 | Tee-Object -FilePath build-output.log
+        run: ./installer/build.ps1 -Version $env:ISLAND_VERSION *>&1 | Tee-Object -FilePath build-output.log
 
       - name: Smoke test
         shell: pwsh
@@ -59,13 +63,23 @@ jobs:
             gh release create installer-logs @files --prerelease --target "${{ github.sha }}" --title "Installer test logs" --notes "Logs from the last installer build (${{ job.status }})."
           }
 
-      - name: Publish
+      - name: Publish (beta)
         if: github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete installer --yes --cleanup-tag 2>$null
+          gh release delete beta --yes --cleanup-tag 2>$null
           $global:LASTEXITCODE = 0
-          $notes = "Download **Island-Setup.exe** and run it. No Python or anything else needed.`n`nWindows may say *Windows protected your PC*: click **More info** then **Run anyway** (the installer isn't code-signed).`n`nBuilt from ${{ github.sha }}."
-          gh release create installer build/out/Island-Setup.exe --latest --target "${{ github.sha }}" --title "Island installer" --notes $notes
+          $notes = @"
+          **Island Beta $env:ISLAND_VERSION**: download **Island-Setup.exe** below and run it. No Python or anything else needed.
+
+          - Windows may say *Windows protected your PC*: click **More info**, then **Run anyway** (the installer isn't code-signed yet).
+          - It asks how light you want it: **Lite** for 8-16 GB laptops (about 0.5 GB of RAM), **Balanced** (about 0.9 GB) or **Full**, with every feature and the RAM it adds.
+          - Then **Island Setup** opens: your city, week, meals, gym and study. No AI needed.
+          - It updates itself afterwards (code only, never your plans or settings).
+
+          Beta: tested on a clean Windows PC (installs, starts, opens Setup, uninstalls). Built from ${{ github.sha }}.
+          "@
+          gh release create beta build/out/Island-Setup.exe --prerelease --target "${{ github.sha }}" --title "Island Beta $env:ISLAND_VERSION" --notes $notes
