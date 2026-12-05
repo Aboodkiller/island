@@ -116,7 +116,7 @@ var
   M: TMemoryStatusEx;
 begin
   Result := 0;
-  M.dwLength := SizeOf(M);
+  M.dwLength := 64;                                         { the record's size: 2 x 4 + 7 x 8 bytes }
   if GlobalMemoryStatusEx(M) then
     Result := Round(M.ullTotalPhys / 1073741824.0);
 end;

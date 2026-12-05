@@ -38,7 +38,7 @@ jobs:
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: ./installer/build.ps1 -Version "1.$(Get-Date -Format 'yyyy.MMdd').${{ github.run_number }}"
+        run: ./installer/build.ps1 -Version "1.$(Get-Date -Format 'yyyy.MMdd').${{ github.run_number }}" *>&1 | Tee-Object -FilePath build-output.log
 
       - name: Smoke test
         shell: pwsh
@@ -51,6 +51,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           New-Item -ItemType Directory -Force build/smoke | Out-Null
+          if (Test-Path build-output.log) { Copy-Item build-output.log build/smoke/build.log }
           $files = @(Get-ChildItem build/smoke -File | ForEach-Object { $_.FullName })
           gh release delete installer-logs --yes --cleanup-tag 2>$null
           $global:LASTEXITCODE = 0
