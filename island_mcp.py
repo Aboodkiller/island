@@ -1,8 +1,8 @@
 """
-island_mcp.py - a tiny MCP server (stdio, no extra packages) so Claude Desktop chats can read the user's day and log
+island_mcp.py - a tiny MCP server (stdio, no extra packages) so a desktop AI app (any MCP client) can read the user's day and log
 food / water / weight through the island, without inbox files by hand.
 
-Claude Desktop config (%APPDATA%\\Claude\\claude_desktop_config.json) - the island writes the exact snippet with the
+Your AI app's MCP settings (the "mcpServers" part of its config) - the island writes the exact snippet with the
 right paths to mcp_snippet.json next to this file:
   {"mcpServers": {"island": {"command": "<python.exe>", "args": ["<island folder>\\island_mcp.py"]}}}
 
@@ -116,22 +116,22 @@ def call(name, a):
     if name == "search_foods":
         return search_foods(a.get("query"), a.get("limit", 10))
     if name == "log_food":
-        return inbox_request(dict(type="food", id=rid("mcp-food"), **{"from": "claude desktop (mcp)"},
+        return inbox_request(dict(type="food", id=rid("mcp-food"), **{"from": "ai app (mcp)"},
                                   meal=dict(name=a.get("meal_name") or (a.get("tag") or "Meal").capitalize(),
                                             tag=a.get("tag") or "snack"), items=a.get("items") or []))
     if name == "add_water":
-        return inbox_request(dict(type="water", id=rid("mcp-water"), ml=int(a.get("ml") or 0), **{"from": "claude desktop (mcp)"}))
+        return inbox_request(dict(type="water", id=rid("mcp-water"), ml=int(a.get("ml") or 0), **{"from": "ai app (mcp)"}))
     if name == "log_weight":
-        return inbox_request(dict(type="weight", id=rid("mcp-weight"), kg=float(a.get("kg") or 0), **{"from": "claude desktop (mcp)"}))
+        return inbox_request(dict(type="weight", id=rid("mcp-weight"), kg=float(a.get("kg") or 0), **{"from": "ai app (mcp)"}))
     if name == "undo":
-        return inbox_request(dict(type="undo", id=rid("mcp-undo"), target=str(a.get("request_id") or ""), **{"from": "claude desktop (mcp)"}))
+        return inbox_request(dict(type="undo", id=rid("mcp-undo"), target=str(a.get("request_id") or ""), **{"from": "ai app (mcp)"}))
     if name == "save_idea":
         txt = str(a.get("text") or "").strip()
         if not txt:
             raise ValueError("empty idea")
         with open(os.path.join(HERE, "ideas.md"), "a", encoding="utf-8") as f:
             now = dt.datetime.now()
-            f.write(f"- {now:%Y-%m-%d} {now.strftime('%I:%M %p').lstrip('0')}  {txt}  (from Claude)\n")
+            f.write(f"- {now:%Y-%m-%d} {now.strftime('%I:%M %p').lstrip('0')}  {txt}  (from your AI app)\n")
         return dict(ok=True)
     raise ValueError(f"unknown tool {name}")
 

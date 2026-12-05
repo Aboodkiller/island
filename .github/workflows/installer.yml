@@ -10,6 +10,8 @@ on:
       - "requirements.txt"
       - "island_setup.py"
       - "island_setup_page.py"
+      - "island*.py"
+      - "ui.html"
   workflow_dispatch:
 
 permissions:

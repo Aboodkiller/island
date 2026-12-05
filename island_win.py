@@ -426,7 +426,7 @@ def run_ps(cmd, timeout=25):
 
 
 def start_apps():
-    """Every app in the Start menu - normal programs AND Store/MSIX apps (the Windows Claude app is one of these):
+    """Every app in the Start menu - normal programs AND Store/MSIX apps (e.g. apps from the Microsoft Store):
     [{name, appid}]. Launch one with shell:AppsFolder\\<appid>."""
     import json
     out = run_ps("Get-StartApps | Select-Object Name,AppID | ConvertTo-Json -Compress")
@@ -722,12 +722,12 @@ class BtWorker(threading.Thread):
             self.ev.clear()
 
 
-LAUNCH_GUESS = ["Spotify", "Discord", "Visual Studio Code", "Google Chrome", "Brave", "Steam", "Claude", "UiPath Studio",
+LAUNCH_GUESS = ["Spotify", "Discord", "Visual Studio Code", "Google Chrome", "Brave", "Steam", "UiPath Studio",
                 "Unity Hub", "Adobe Photoshop", "Prism Launcher", "OBS Studio"]
 
 
 def guess_launch():
-    """First run: the apps from this list that are installed (max 6) + Claude on the web."""
+    """First run: the apps from this list that are installed (max 6)."""
     out = []
     for q in LAUNCH_GUESS:
         f = find_app(q)
@@ -735,8 +735,6 @@ def guess_launch():
             out.append(dict(name=f[1][:20], path=f[0]))
         if len(out) >= 6:
             break
-    if not any("claude" in x["name"].lower() for x in out):
-        out.append(dict(name="Claude", url="https://claude.ai"))
     return out
 
 

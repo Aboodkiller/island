@@ -28,7 +28,7 @@ FOCUS_S, BREAK_S = 50 * 60, 10 * 60
 PAPERS = []   # (id, cat, label, saved_for_mocks) - your past papers, if you want the papers grid
 MISSING = {"P26S", "M26S1", "M26S2", "B26S"}   # not downloaded yet (summer 2026, new curriculum)
 
-DEFAULT_CHATS = {}   # {cat: "https://claude.ai/chat/..."} - optional links to your subject chats
+DEFAULT_CHATS = {}   # {cat: "https://chat.example.com/..."} - optional links to your subject chats
 
 GAME_EXES = {"valorant-win64-shipping.exe", "valorant.exe", "overwatch.exe", "eldenring.exe", "start_protected_game.exe",
              "minecraft.windows.exe", "fortniteclient-win64-shipping.exe", "cs2.exe", "r5apex.exe", "rocketleague.exe",
@@ -190,7 +190,6 @@ CARDS_FILE = os.path.join(HERE, "cards.json")
 LEITNER_DAYS = {1: 1, 2: 2, 3: 7}          # box 1 daily, box 2 every 2nd day, box 3 weekly (his rule)
 MISTAKE_DAYS = [1, 3, 7]                   # a logged mistake comes back after 1, 3 and 7 days, then it's cleared
 
-# (id, cat, front, back, starting box) - starting boxes follow claude/tawjihi-boxes.md on 3 Nov
 SEED = []     # (id, cat, front, back, box) - starter flash cards; add your own with: wrong physics question = answer
 
 

@@ -1,6 +1,6 @@
 # AI_SETUP.md — instructions for the AI setting up Island
 
-You (Claude or another assistant) are helping a new user install **Island** on their Windows PC and fill it with
+You (an AI assistant) are helping a new user install **Island** on their Windows PC and fill it with
 **their own** life: classes, study plan, gym, meals, apps, deadlines. Island is a Dynamic-Island-style widget at the
 top of the screen (Python + PySide6/QtWebEngine host, all visuals in `ui.html`). It was built for someone else and
 handed over clean: every plan file here is a **template**, so the job is to replace them with this user's data.
@@ -101,8 +101,10 @@ or, if that has no date, the study plan's `exam_day` titled by `exam_name` (or b
 their countdown chips in the Today tab.
 
 ### Island's own files (created on first run; edit freely)
-- `study.json`: `{"exams": {"Calculus": "2027-01-10"}, "chats": {"P": "https://claude.ai/chat/..."}, "papers": {}}` — `exams`
+- `study.json`: `{"exams": {"Calculus": "2027-01-10"}, "chats": {"P": "https://chat.example.com/..."}, "papers": {}}` — `exams`
   only lists what's set (command: `exam calculus 10 jan`); `chats` adds a button that opens that subject's chat.
+- `island_config.json`: `{"notify_apps": ["ChatGPT"]}` — that app's Windows notifications show on the island with an
+  unread badge (nothing set = off).
 - `life.json`: `{"deadlines": [{"id","title","due","done"}], "countdowns": [{"id","title","date","tbc"}], "todo": [{"id","text","done"}], "habits": [{"id","name","days":[]}]}`.
   The user can also type these into the command bar (Win+Alt+Space): `deadline <what> <date>`, `todo <text>`, `habit <name>`, `countdown <what> <date>`.
 - `launch.json`: `[{"name": "Spotify", "path": "C:\\...\\Spotify.exe"}, {"name": "YouTube", "url": "https://youtube.com"}]` (max 10).
@@ -138,9 +140,9 @@ If the user wants it lighter still (Settings, gear tab):
 - **Spotify lyrics/likes through Spicetify:** install Spicetify, copy `extras\spicetify\island-bridge.js` into
   `%APPDATA%\spicetify\Extensions\`, run `spicetify config extensions island-bridge.js` then `spicetify apply`.
   Without it, lyrics come from LRCLIB and the player still works with any app via Windows media controls.
-- **Claude Desktop can read their day:** the island writes `today.json` and ships `island_mcp.py` (stdio MCP server, no
-  extra packages). On first run it writes `mcp_snippet.json` with the right paths — merge it into Claude Desktop's
-  `claude_desktop_config.json`.
+- **Their desktop AI app can read their day:** the island writes `today.json` and ships `island_mcp.py` (stdio MCP server,
+  no extra packages). On first run it writes `mcp_snippet.json` with the right paths — merge it into the `mcpServers`
+  part of their AI app's config.
 - **Phone deck:** Settings › "Phone & tablet deck", then scan the QR with a phone on the same Wi-Fi.
 - **GitHub/Netlify panel:** `secrets.json` in this folder: `{"github_token": "...", "netlify_token": "...", "netlify_site": "..."}`.
   Never commit or share that file.

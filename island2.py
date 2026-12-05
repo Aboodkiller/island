@@ -123,7 +123,7 @@ except Exception:
 
 SUBJ = core.SUBJECT_EN
 CAT_NAME = {"P": "Physics", "MA": "Maths", "B": "Biology", "HI": "History", "R": "Review", "W": "Workout",
-            "K": "Walk", "ME": "Meal", "V": "Vitamin", "WA": "Water", "U": "Class", "T": "Trip", "E": "Break", "CL": "Claude"}
+            "K": "Walk", "ME": "Meal", "V": "Vitamin", "WA": "Water", "U": "Class", "T": "Trip", "E": "Break", "CL": "AI"}
 
 # ============================================================== Windows helpers
 if WIN:
@@ -1120,16 +1120,17 @@ class MeterWorker(threading.Thread):
             time.sleep(0.05)
 
 
-# ============================================================== Windows notifications (Claude replies, requests)
+# ============================================================== Windows notifications (your AI app, other apps)
 class NotifyWorker(threading.Thread):
-    """Polls the Windows notification center and passes on new toasts from the chosen apps (default: Claude)."""
+    """Polls the Windows notification center and passes on new toasts from the chosen apps (config notify_apps + mirrors)."""
     ASK = ("would like", "permission", "approve", "needs your", "waiting for", "access request", "allow ")
     DONE = ("finished", "replied", "complete", "is done", "ready", "responded")
 
-    def __init__(self, emit, apps):
+    def __init__(self, emit, apps, main=None):
         super().__init__(daemon=True)
         self.emit = emit
         self.apps_fn = apps if callable(apps) else (lambda a=list(apps): a)
+        self.main_fn = main or (lambda: [])
         self.seen = set()
         self.err = None
 
@@ -1170,7 +1171,7 @@ class NotifyWorker(threading.Thread):
         if a:
             return any(x in a for x in self.apps)
         joined = " ".join(texts).lower()
-        return "claude" in joined
+        return any(x in joined for x in self.apps)
 
     def kind(self, texts):
         t = " ".join(texts).lower()
@@ -1204,7 +1205,7 @@ class NotifyWorker(threading.Thread):
                     if texts and self.wanted(app, texts):
                         sig, kind = ((app or "?").lower(), " | ".join(texts)[:300]), self.kind(texts)
                         rep = self.__dict__.setdefault("rep", {})
-                        if kind == "info" and "claude" not in sig[0] and time.time() - rep.get(sig, 0) < 3600:
+                        if kind == "info" and not any(m.lower() in sig[0] for m in self.main_fn()) and time.time() - rep.get(sig, 0) < 3600:
                             print(f"notif: [{app or '?'}] {texts[0][:40]} -> same as earlier, not shown")
                             continue
                         rep[sig] = time.time()
@@ -2413,10 +2414,12 @@ class Host(QWidget):
         self.media.start()
         self.audio.start()
         self.meter.start()
-        self.claude_unread, self.claude_ask = 0, False
+        self.ai_unread, self.ai_ask = 0, False
         self.note_sig.connect(self.on_note)
-        base = core.load_config().get("notify_apps", ["Claude"]) if hasattr(core, "load_config") else ["Claude"]
-        self.notes = NotifyWorker(lambda e: self.note_sig.emit(e), lambda: base + self.mirror_apps())
+        base = core.load_config().get("notify_apps", []) if hasattr(core, "load_config") else []
+        self.ai_base = [str(x) for x in base if str(x).strip()]      # your AI app's name, e.g. ["ChatGPT"]: its badge
+        self.notes = NotifyWorker(lambda e: self.note_sig.emit(e), lambda: self.ai_base + self.mirror_apps(),
+                                  main=lambda: self.ai_base)
         self.notes.start()
         self.fit.start()
         threading.Thread(target=self.weather_loop, daemon=True).start()
@@ -3447,7 +3450,7 @@ class Host(QWidget):
                         [("OK", None), ("Undo", lambda rid=rid: self.inbox.submit(dict(type="undo", target=rid), "undo"))],
                         25)
         elif ok and r.get("type") == "water":
-            self.hud("water", "Water", r=f"{r.get('ml'):+d} ml (from Claude)", ms=1600)
+            self.hud("water", "Water", r=f"{r.get('ml'):+d} ml (from your AI app)", ms=1600)
         elif ok and r.get("type") == "weight":
             prev = r.get("prev")
             diff = f" · {r['kg'] - prev:+.1f} kg vs earlier today" if prev else ""
@@ -3532,7 +3535,7 @@ class Host(QWidget):
             if getattr(self, "_wx", None):
                 self.js("wx", self._wx)
             self.audio.watch(False)
-            self.push_claude()
+            self.push_ai()
             self.js("compact", bool(self.state.get("compact")))
             if self._lyr:
                 self.js("lyrics", self._lyr)
@@ -4154,9 +4157,9 @@ class Host(QWidget):
             if getattr(self, "_study_err", "") != str(e):
                 self._study_err = str(e)
                 print("study tick:", e)
-        if self.claude_unread and foreground_exe() == "claude.exe":
-            self.claude_unread, self.claude_ask = 0, False      # you're looking at Claude: clear the badge
-            self.push_claude()
+        if self.ai_unread and foreground_exe() == self.ai_exe():
+            self.ai_unread, self.ai_ask = 0, False      # you're looking at the app: clear the badge
+            self.push_ai()
         try:
             self.inbox.scan()
         except Exception as e:
@@ -4198,17 +4201,23 @@ class Host(QWidget):
                 time.sleep(300)
 
     # ---------------------------------------------------------- notifications
-    def push_claude(self):
-        self.js("claude", dict(n=self.claude_unread, ask=self.claude_ask))
+    def ai_name(self):
+        return (getattr(self, "ai_base", None) or ["AI"])[0]
 
-    def open_claude(self):
-        self.claude_unread, self.claude_ask = 0, False
-        self.push_claude()
-        if not focus_app("claude.exe"):
-            try:
-                os.startfile("claude://")
-            except Exception as e:
-                print("open claude:", e)
+    def ai_exe(self):
+        return self.ai_name().lower().replace(" ", "") + ".exe"
+
+    def push_ai(self):
+        self.js("ai", dict(n=self.ai_unread, ask=self.ai_ask))
+
+    def open_ai_app(self):
+        self.ai_unread, self.ai_ask = 0, False
+        self.push_ai()
+        if focus_app(self.ai_exe()):
+            return
+        a = next((x for x in (getattr(self, "apps_cat", None) or []) if x["name"].strip().lower() == self.ai_name().lower()), None)
+        if a:
+            self.open_app(a["appid"])
 
     MIRROR = {"mirror_whatsapp": ["whatsapp"], "mirror_discord": ["discord"], "mirror_outlook": ["outlook"],
               "mirror_phone": ["phone link", "your phone"]}
@@ -4224,19 +4233,22 @@ class Host(QWidget):
         texts = e.get("texts") or []
         k = e.get("kind")
         app = str(e.get("app") or "")
-        if "claude" not in app.lower() and any(x in app.lower() for x in self.mirror_apps()):
+        names = [m.lower() for m in getattr(self, "ai_base", [])]
+        is_ai = any(m in app.lower() for m in names) or (not app and any(m in " ".join(texts).lower() for m in names))
+        if not is_ai:
             # another app you picked: show it on the island (no extra sound - the app plays its own)
             self.notify(f"mirror-{time.time():.3f}", "MI", app[:24], texts[0][:80] if texts else app,
                         " · ".join(texts[1:])[:160], [("OK", None)], 15, kind="mirror")
             return
-        self.claude_unread += 1
-        self.claude_ask = self.claude_ask or k == "ask"
-        self.push_claude()
-        kicker = {"ask": "Claude · needs you", "done": "Claude · reply ready"}.get(k, "Claude")
-        title = texts[0] if texts else "Claude"
+        self.ai_unread += 1
+        self.ai_ask = self.ai_ask or k == "ask"
+        self.push_ai()
+        name = self.ai_name()
+        kicker = {"ask": f"{name} · needs you", "done": f"{name} · reply ready"}.get(k, name)
+        title = texts[0] if texts else name
         body = " · ".join(texts[1:])
-        self.notify(f"claude-{time.time():.3f}", "CL", kicker, title, body,
-                    [("Open", self.open_claude), ("OK", None)], 60 if k == "ask" else 30,
+        self.notify(f"ai-{time.time():.3f}", "CL", kicker, title, body,
+                    [("Open", self.open_ai_app), ("OK", None)], 60 if k == "ask" else 30,
                     kind="nag" if k == "ask" else "info")
 
     def notify(self, key, cat, kicker, title, body="", actions=None, timeout=40, kind="info", body2="", item=""):
@@ -4288,7 +4300,7 @@ class Host(QWidget):
         self.toast_at = time.time()          # toast_pick ignores clicks in the first 0.4 s (double-click on the last one)
         self.toast_until = dt.datetime.now() + dt.timedelta(seconds=t["timeout"])
         if not quiet:
-            self.sound("claude" if t["cat"] == "CL" else t["kind"])
+            self.sound("ai" if t["cat"] == "CL" else t["kind"])
         self.js("toast", dict(cat=t["cat"], kicker=t["kicker"], title=t["title"], body=t["body"], body2=t["body2"],
                               actions=[a[0] for a in t["actions"]], timeout=t["timeout"], more=len(self.toasts) - 1))
 
@@ -4956,7 +4968,7 @@ class Host(QWidget):
             self.write_mcp_snippet()
             try:
                 QApplication.clipboard().setText(open(os.path.join(HERE, "mcp_snippet.json"), encoding="utf-8").read())
-                self.hud("ok", "MCP config copied", r="paste into claude_desktop_config.json", ms=2600)
+                self.hud("ok", "MCP config copied", r="paste into your AI app's MCP settings", ms=2600)
             except Exception as e:
                 print("mcp copy:", e)
         elif what == "lan_copy" and self.lan:
@@ -5177,7 +5189,6 @@ class Host(QWidget):
             self._apps_busy = self._apps_want = False
             if lst:
                 self.apps_cat, self.apps_t = lst, time.time()
-                self.migrate_claude()
             if push:
                 self.js("apps", self.apps_js())
         elif kind == "appicon":
@@ -5958,7 +5969,7 @@ class Host(QWidget):
                         [("OK", None)], 30, kind="info")
 
     APP_NAMES = {"chrome": "Chrome", "brave": "Brave", "msedge": "Edge", "firefox": "Firefox", "discord": "Discord",
-                 "code": "VS Code", "spotify": "Spotify", "explorer": "File Explorer", "claude": "Claude",
+                 "code": "VS Code", "spotify": "Spotify", "explorer": "File Explorer",
                  "whatsapp": "WhatsApp", "whatsapp.root": "WhatsApp", "steam": "Steam", "steamwebhelper": "Steam",
                  "uipath.studio": "UiPath Studio", "windowsterminal": "Terminal", "cmd": "Terminal",
                  "powershell": "Terminal", "obs64": "OBS", "notepad": "Notepad", "winword": "Word", "excel": "Excel",
@@ -6018,7 +6029,7 @@ class Host(QWidget):
 
     # ---------------------------------------------------------- round 8: dev
     def write_mcp_snippet(self):
-        """mcp_snippet.json: what to paste into Claude Desktop's config (exact python + path on this PC)."""
+        """mcp_snippet.json: what to paste into your AI app's MCP settings (exact python + path on this PC)."""
         exe = sys.executable
         if exe.lower().endswith("pythonw.exe"):
             exe = exe[:-11] + "python.exe"
@@ -6684,15 +6695,8 @@ class Host(QWidget):
 
     @staticmethod
     def open_url(url):
-        """claude.ai chats / projects open in the Windows Claude app (claude:// link); everything else in the browser."""
+        """Opens a link in the default browser."""
         u = str(url or "")
-        m = re.match(r"^https?://(?:www\.)?claude\.ai/((?:chat|project)/[A-Za-z0-9-]+|new)(?:[/?#].*)?$", u)
-        if m and WIN:
-            try:
-                os.startfile("claude://claude.ai/" + m.group(1))
-                return "app"
-            except OSError as e:
-                print("claude link -> app failed, using the browser:", e)
         if WIN:
             os.startfile(u)
         return "browser"
@@ -7086,7 +7090,7 @@ class Host(QWidget):
             print("launch.json save:", e)
         self.load_launch()
 
-    # ---- the "+" picker: every app in the Start menu, incl. Store/MSIX apps like the Windows Claude app
+    # ---- the "+" picker: every app in the Start menu, incl. Store/MSIX apps
     def refresh_apps(self, push):
         if not WIN:
             return
@@ -7127,24 +7131,6 @@ class Host(QWidget):
         else:
             self.launch_all.insert(min(len(self.launch), LAUNCH_MAX), e)
         self.save_launch()
-
-    def migrate_claude(self):
-        """Once: the claude.ai web shortcut becomes the Windows Claude app when it's installed."""
-        if self.state.get("claude_app_done"):
-            return
-        a = next((x for x in (self.apps_cat or []) if x["name"].strip().lower() == "claude"), None)
-        if not a:
-            return
-        for i, x in enumerate(self.launch_all):
-            if "claude.ai" in str(x.get("url") or ""):
-                e = self.launch_entry(a["appid"])
-                if e:
-                    self.launch_all[i] = e
-                    print("launch: claude.ai -> the Claude app")
-                    self.save_launch()
-                break
-        self.state["claude_app_done"] = True
-        self.save_state()
 
     def pkg_icon(self, appid):
         """Icon for a Start-menu app id (Store/MSIX apps have no .lnk): found once in the background, kept in icons/apps.json."""
@@ -7233,7 +7219,7 @@ class Host(QWidget):
             print("launch edit:", e)
 
     def web_icon(self, url):
-        """A web shortcut's real site icon (e.g. Claude's logo for claude.ai) as a data URL. Fetched once in the
+        """A web shortcut's real site icon (e.g. YouTube's logo for youtube.com) as a data URL. Fetched once in the
         background into icons/<site>.img, then the launch row is pushed again. No icon -> the letter stays."""
         import urllib.parse
         try:
@@ -7552,7 +7538,7 @@ class Host(QWidget):
             return self.hud("ok", f"Opening {hit[1][:24]}", ms=1100)
         site = {"youtube": "https://www.youtube.com", "yt": "https://www.youtube.com", "netflix": "https://www.netflix.com",
                 "gmail": "https://mail.google.com", "mail": "https://mail.google.com", "github": "https://github.com",
-                "qawi": "https://qawifit.com", "qawifit": "https://qawifit.com", "claude": "https://claude.ai/new",
+                "qawi": "https://qawifit.com", "qawifit": "https://qawifit.com",
                 "instagram": "https://www.instagram.com", "maps": "https://maps.google.com", "translate": "https://translate.google.com",
                 "drive": "https://drive.google.com", "calendar": "https://calendar.google.com", "chatgpt": "https://chatgpt.com"}.get(ql)
         if site:

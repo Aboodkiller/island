@@ -44,7 +44,7 @@ NUM_WORDS = {"zero": 0, "one": 1, "a": 1, "an": 1, "two": 2, "three": 3, "four":
              "ست": 6, "سبع": 7, "ثمان": 8, "تسع": 9, "عشر": 10, "عشرة": 10, "عشرين": 20, "ثلاثين": 30, "اربعين": 40,
              "أربعين": 40, "خمسين": 50, "ساعة": 60, "نص": 0.5, "نصف": 0.5}
 AR_APPS = {"ديسكورد": "discord", "سبوتيفاي": "spotify", "واتساب": "whatsapp", "واتس": "whatsapp", "يوتيوب": "youtube",
-           "كروم": "chrome", "ستيم": "steam", "فالورانت": "valorant", "كلود": "claude", "ماينكرافت": "minecraft",
+           "كروم": "chrome", "ستيم": "steam", "فالورانت": "valorant", "ماينكرافت": "minecraft",
            "نتفلكس": "netflix", "انستغرام": "instagram", "انستا": "instagram", "الحلقة الجاية": "next ep"}
 SUBJECTS = r"(physics|phy|maths?|math|bio(?:logy)?|history|فيزياء|رياضيات|احياء|أحياء|تاريخ)"
 

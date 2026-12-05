@@ -2518,7 +2518,7 @@ const S = {data: null, media: null, sys: null, wx: null, dock: "top", mode: "pil
 const CAT = {P:"#60a5fa",MA:"#a78bfa",B:"#a3e635",HI:"#f472b6",R:"#94a3b8",W:"#ff7a4d",K:"#5fd4c4",ME:"#34d399",
              V:"#e879f9",WA:"#22d3ee",U:"#ffd166",T:"#8b95b5",E:"#f59e0b",CL:"#d97757",PR:"#5eead4",MI:"#60a5fa",MU:"#1ed760"};
 const GLY = {MI:"✉",PR:"☾",P:"Φ",MA:"∫",B:"β",HI:"H",R:"↺",W:"W",K:"↝",ME:"M",V:"+",WA:"≈",U:"U",T:"⇄",E:"▶",CL:"✳",MU:"♫"};
-const CATNAME = {MI:"Message",PR:"Prayer",P:"Physics",MA:"Maths",B:"Biology",HI:"History",R:"Review",W:"Workout",K:"Walk",ME:"Meal",V:"Vitamin",WA:"Water",U:"Class",T:"Trip",E:"Break",CL:"Claude",MU:"Music"};
+const CATNAME = {MI:"Message",PR:"Prayer",P:"Physics",MA:"Maths",B:"Biology",HI:"History",R:"Review",W:"Workout",K:"Walk",ME:"Meal",V:"Vitamin",WA:"Water",U:"Class",T:"Trip",E:"Break",CL:"AI",MU:"Music"};
 const AR = /[؀-ۿ]/;
 // drawn category icons (24x24, stroked); GLY letters stay as the fallback
 const ICO = {
@@ -2647,9 +2647,9 @@ function hudNeed(h) {            // a HUD with a long title / right text grows (
   } catch (e) { return 0; }
 }
 function miniSize(side) {
-  const d = S.data, extra = (mediaOn() ? 1 : 0) + (S.claude ? 1 : 0);
+  const d = S.data, extra = (mediaOn() ? 1 : 0) + (S.ai ? 1 : 0);
   if (side) return [50, 128 + extra * 28, 25];
-  return [196 + (mediaOn() ? 26 : 0) + (S.claude ? 50 : 0) + (d && d.late ? 15 : 0) + extrasW(), 36, 18];
+  return [196 + (mediaOn() ? 26 : 0) + (S.ai ? 50 : 0) + (d && d.late ? 15 : 0) + extrasW(), 36, 18];
 }
 function size(mode) {
   if (mode === "dash") return [window.innerWidth, window.innerHeight, 0];
@@ -2891,7 +2891,7 @@ function renderMini() {
   const cd = it ? (pm ? fmt(pm.left) : cur ? fmt(cur.left) : (side ? "" : "in ") + fmt(it.until)) : "clear";
   const art = mediaOn() ? `<div class="${m.playing ? "playing" : ""}" style="--glowc:${S.glowc||"#1ed760"};display:flex"><div class="art mm" style="width:${side?22:18}px;height:${side?22:18}px;border-radius:5px;${m.art?"background-image:var(--art)":""}"></div></div>` : "";
   const ex = extras(true);
-  const cl = ex + (S.claude ? `<span class="cl ${S.claudeAsk ? "ask" : ""}" title="Claude">✳${side ? "" : " " + S.claude}</span>` : "");
+  const cl = ex + (S.ai ? `<span class="cl ${S.aiAsk ? "ask" : ""}" title="AI">✳${side ? "" : " " + S.ai}</span>` : "");
   let h;
   if (!side) {
     h = `<div class="mini" style="--c:${c}">${lead}<span class="cd" style="color:${cur ? c : "var(--fg)"}">${it ? (cur ? "" : "in ") + roll("cdm", fmt(cur ? cur.left : it.until)) : cd}</span>${art}${cl}${d && d.late ? `<span class="dot-late" title="${d.late} late"></span>` : ""}<span class="clock">${clockHTML("clk", true)}</span></div>`;
@@ -2942,7 +2942,7 @@ function renderPill() {
     }
     h += `<div class="sep"></div>`;
     h += extras(false);
-    if (S.claude) h += `<span class="chip" title="Claude" style="background:${bg("#d97757",18)};color:#d97757">✳ ${S.claude}</span>`;
+    if (S.ai) h += `<span class="chip" title="AI" style="background:${bg("#d97757",18)};color:#d97757">✳ ${S.ai}</span>`;
     if (d && d.late) h += `<span class="chip" style="background:${bg("#fb7185",16)};color:var(--bad)">${d.late} late</span>`;
     if (d && d.water.goal) h += `<span class="ico ${LM ? "tiny" : ""}" style="color:${d.water.ml>=d.water.goal?"var(--ok)":"#22d3ee"}">${I.drop("#22d3ee", LM ? 10 : 12, d.water.ml / d.water.goal)}${lit(d.water.ml)}${LM ? "" : "L"}</span>`;
     h += `<div class="sep"></div><span class="clock">${clockHTML("clk", true)}</span>`;
@@ -2952,7 +2952,7 @@ function renderPill() {
   } else {
     h += `<div class="pill-side" style="height:100%;--c:${c}">`;
     if (d && d.late) h += `<span style="position:absolute;top:9px;${S.dock==="left"?"right":"left"}:9px;width:7px;height:7px;border-radius:50%;background:var(--bad);box-shadow:0 0 8px var(--bad)" title="${d.late} late"></span>`;
-    if (S.claude) h += `<span style="position:absolute;top:9px;${S.dock==="left"?"left":"right"}:9px;width:7px;height:7px;border-radius:50%;background:#d97757;box-shadow:0 0 8px #d97757" title="Claude"></span>`;
+    if (S.ai) h += `<span style="position:absolute;top:9px;${S.dock==="left"?"left":"right"}:9px;width:7px;height:7px;border-radius:50%;background:#d97757;box-shadow:0 0 8px #d97757" title="AI"></span>`;
     h += `<span class="clock">${clockHTML("clk", true)}</span><div class="hr"></div>`;
     if (it) {
       h += ring(40, cur ? cur.frac : 0, c, 3, `<span style="font-size:15px;color:${c};display:grid">${gly(it.cat, 18)}</span>`);
@@ -2993,7 +2993,7 @@ function pillClean(d, cur, it, m, c) {
       <span class="ell lyr-p">${esc(m.title)}</span></div>`;
   const ex = extras(false, true);
   if (ex) h += `<div class="pc-x">${ex}</div>`;
-  if (S.claude) h += `<span class="chip" title="Claude" style="background:${bg("#d97757",18)};color:#d97757">✳ ${S.claude}</span>`;
+  if (S.ai) h += `<span class="chip" title="AI" style="background:${bg("#d97757",18)};color:#d97757">✳ ${S.ai}</span>`;
   if (d) {
     h += `<div class="pc-st">`;
     if (d.water.goal) { const full = d.water.ml >= d.water.goal; h += `<span class="ico" title="Water ${(d.water.ml / 1000).toFixed(1)} / ${(d.water.goal / 1000).toFixed(1)} L" style="${full ? "color:var(--ok)" : ""}">${I.drop(full ? "#4ade80" : "#22d3ee", 12, d.water.ml / d.water.goal)}${lit(d.water.ml)}</span>`; }
@@ -3941,7 +3941,7 @@ function paneTodayFull() {
   if (!S.tdv) { try { S.tdv = localStorage.getItem(DASHW ? "dk_tdv" : "isl_tdv") || (DASHW ? "compact" : "detail"); } catch (e) { S.tdv = DASHW ? "compact" : "detail"; } }
   const cmp = S.tdv === "compact";
   const tdv = `<span class="tdv"><span class="${!cmp ? "on" : ""}" data-a="tdv" data-v="detail" title="Detailed: everything about each item">${TDV_I.detail}</span><span class="${cmp ? "on" : ""}" data-a="tdv" data-v="compact" title="Compact: one line each, done ones folded">${TDV_I.compact}</span></span>`;
-  h += `<div class="sec" style="align-items:center"><span>Timeline</span><span style="display:flex;align-items:center">${v.offset === 0 ? `<b class="lk" data-a="copy_today" title="Copy today's plan and numbers as text for a chat">copy for Claude</b>&nbsp;·&nbsp;` : ""}${done}/${req} done${tdv}</span></div>`;
+  h += `<div class="sec" style="align-items:center"><span>Timeline</span><span style="display:flex;align-items:center">${v.offset === 0 ? `<b class="lk" data-a="copy_today" title="Copy today's plan and numbers as text for a chat">copy for AI</b>&nbsp;·&nbsp;` : ""}${done}/${req} done${tdv}</span></div>`;
   h += dayStrip(v);
   const swIt = S.swapA && v.items.find(t => t.key === S.swapA);
   if (S.swapA && !swIt) S.swapA = null;
@@ -4180,7 +4180,7 @@ function launchRow() {
   if (!DASH && L.length < 10) h += `<span class="ladd" data-a="launch_add" title="Add a shortcut"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>`;
   if (ed) h += `<span class="ldone" data-a="launch_done" title="Done editing">Done</span>`;
   h += `</div>`;
-  if (S.lpick && !DASH) h += `<div class="lpick" data-keep="lpick"><input id="lpq" placeholder="Search your apps… (Claude, Spotify, …)" autocomplete="off" spellcheck="false"><div id="lpr"></div></div>`;
+  if (S.lpick && !DASH) h += `<div class="lpick" data-keep="lpick"><input id="lpq" placeholder="Search your apps… (Spotify, Chrome, …)" autocomplete="off" spellcheck="false"><div id="lpr"></div></div>`;
   return h;
 }
 function appHits(q, n, newFirst) {      // newFirst: the + picker lists apps you haven't pinned first
@@ -4515,7 +4515,7 @@ function chime(kind, fromPy) {
     water: () => { const o = AC.createOscillator(), a = AC.createGain(); o.frequency.setValueAtTime(420, t0); o.frequency.exponentialRampToValueAtTime(980, t0 + .11);
       a.gain.setValueAtTime(.0001, t0); a.gain.exponentialRampToValueAtTime(vol, t0 + .015); a.gain.exponentialRampToValueAtTime(.0001, t0 + .22);
       o.connect(a).connect(AC.destination); o.start(t0); o.stop(t0 + .3); bell(1760, t0 + .12, .3, .3); },
-    claude: () => { note(880, t0, .5, "triangle", .7); note(1318.5, t0 + .12, .75, "triangle", .6); },
+    ai: () => { note(880, t0, .5, "triangle", .7); note(1318.5, t0 + .12, .75, "triangle", .6); },
     done: () => [1046.5, 1318.5, 1568, 2093].forEach((f, i) => bell(f, t0 + i * .07, .65, .7)),
     timer: () => { for (let i = 0; i < 3; i++) bell(880, t0 + i * .42, 1.1); },
     prayer: () => { bell(392, t0, 2.4); bell(587.3, t0 + .2, 2.1, .6); },
@@ -4523,7 +4523,7 @@ function chime(kind, fromPy) {
   };
   (S2[kind] || S2.info)();
 }
-function chimeDemo() { ["info", "water", "claude", "nag", "timer", "prayer", "done"].forEach((k, i) => setTimeout(() => chime(k), i * 1500)); }
+function chimeDemo() { ["info", "water", "ai", "nag", "timer", "prayer", "done"].forEach((k, i) => setTimeout(() => chime(k), i * 1500)); }
 function celebrate() {
   document.querySelectorAll(".eyes, .budw").forEach(e => { e.classList.add("joy"); setTimeout(() => e.classList.remove("joy"), 3000); });
   if (S.settings && S.settings.values.confetti === false) return;
@@ -5455,11 +5455,11 @@ window.island = {
     if (S.mode === "peek" && dwTab() === "ctl" && !S.vdrag) { renderPeek(); if (n0 !== n1) setMode("peek"); }
     if (S.mode === "panel" && S.tab === "System" && !S.vdrag) renderPanel(false);
   },
-  claude(x) {
+  ai(x) {
     const n = typeof x === "object" && x ? x.n : (x || 0), ask = !!(x && x.ask);
-    const changed = (!!n) !== (!!S.claude);
-    if (n > (S.claude || 0)) bump();
-    S.claude = n; S.claudeAsk = ask; renderPill();
+    const changed = (!!n) !== (!!S.ai);
+    if (n > (S.ai || 0)) bump();
+    S.ai = n; S.aiAsk = ask; renderPill();
     if (changed && S.mode === "pill") setMode("pill");
   },
   settings(st) {

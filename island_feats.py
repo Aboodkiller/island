@@ -113,7 +113,7 @@ SCHEMA = [
         dict(k="share", t="Private while OBS runs", type="bool"),
     ]),
     dict(id="dev", t="Dev", items=[
-        dict(k="mcp_setup", t="Island for Claude Desktop (MCP)", d="Copies the config to paste into claude_desktop_config.json", type="button", label="Copy"),
+        dict(k="mcp_setup", t="Island for your AI app (MCP)", d="Copies the config to paste into your AI app's MCP settings", type="button", label="Copy"),
         dict(k="lan", t="Phone & tablet deck", d="Music, volume per app, mic and your buttons from the phone or tablet. If Windows asks: Private networks", type="bool"),
         dict(k="deck_qr", t="Scan with the phone / tablet camera", d="iPhone: Share > Add to Home Screen. Android: menu > Install app. Same home network as the PC", type="qr"),
         dict(k="lan_copy", t="Deck link", d="Has its key in it, so don't post it anywhere", type="button", label="Copy"),

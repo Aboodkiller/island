@@ -46,7 +46,7 @@ It updates itself from this repo (code only; never your plans or settings).
 Settings → Apps → Island → Uninstall. It asks whether to delete your plans too (No keeps them for next time).
 
 ## Other ways
-- **Let an AI do it (more than Setup covers):** open Claude Code or another AI that can use files in the Island folder
+- **Let an AI do it (more than Setup covers):** open an AI app that can use files in the Island folder
   (`%LOCALAPPDATA%\Island` after the installer) and say *"Read AI_SETUP.md and set up Island for me."* It can also
   fill in apps, deadlines, habits and mock-exam schedules.
 - **Manual install with your own Python 3.12+:** put this folder somewhere permanent outside OneDrive
