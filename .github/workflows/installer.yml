@@ -48,6 +48,11 @@ jobs:
         shell: pwsh
         run: ./installer/smoke.ps1 -Exe build/out/Island-Setup.exe
 
+      - name: Screenshots of the real installer
+        continue-on-error: true
+        shell: pwsh
+        run: ./installer/shots.ps1 -Exe build/out/Island-Setup.exe
+
       - name: Logs
         if: always()
         shell: pwsh
