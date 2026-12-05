@@ -737,9 +737,10 @@ def run(home, test=False):
             super().__init__()
             self.need_restart, self.done = False, False
             self.setWindowTitle("Island Setup")
-            ico = os.path.join(HERE, "deck-icon.png")
-            if os.path.exists(ico):
-                self.setWindowIcon(QIcon(ico))
+            for ico in ("island.ico", "deck-icon.png"):
+                if os.path.exists(os.path.join(HERE, ico)):
+                    self.setWindowIcon(QIcon(os.path.join(HERE, ico)))
+                    break
             self.setStyleSheet("background:#0a0b0f")
             lay = QVBoxLayout(self)
             lay.setContentsMargins(0, 0, 0, 0)

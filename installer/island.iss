@@ -36,7 +36,11 @@ WizardStyle=modern dynamic
 WizardStyle=modern
 #endif
 WizardImageFile=wizard-100.bmp,wizard-150.bmp,wizard-200.bmp,wizard-250.bmp
+#if Ver >= EncodeVer(6,5,2)
+WizardSmallImageFile=small-100.png,small-150.png,small-200.png,small-250.png
+#else
 WizardSmallImageFile=small-100.bmp,small-150.bmp,small-200.bmp,small-250.bmp
+#endif
 CloseApplications=no
 RestartApplications=no
 ShowLanguageDialog=no
