@@ -2429,6 +2429,10 @@ body:not(.dock-top) .mprec{--mps:60px}
 .pc-m.playing .art .eq{display:none}
 body.away .mini-media .art::before,body.away .art.mm::before,body.away .live>.art::before{animation-play-state:paused}
 .live.playing>.art::after{width:5px;height:5px;margin:-2.5px 0 0 -2.5px}
+/* r72: the dashboard's steady-frames speck (see deckInit) */
+#dk-keep{position:fixed;right:0;bottom:0;width:2px;height:2px;background:#0b0c10;opacity:.02;pointer-events:none;z-index:1;
+  will-change:transform;animation:dkKeep 1s linear infinite}
+@keyframes dkKeep{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body class="dock-top" style="transition:translate .5s cubic-bezier(.22,1,.36,1)">
@@ -6769,6 +6773,11 @@ function deckInit() {
   document.addEventListener("wheel", fcWheel, {passive: false});  // r65: the wheel on a volume row or the timer
   setInterval(fcTick, 250);
   if (DASHW) { addEventListener("resize", () => dkFit(true)); try { document.fonts.ready.then(() => dkFit(true)); } catch (e) {} }
+  if (DASHW) {   // r72: a speck that never stops turning, so the dashboard hands the screen a new frame every refresh. In Ultimate the
+    // laptop panel runs off the NVIDIA with a variable refresh rate (G-SYNC / dynamic refresh): when the board only redraws now and
+    // then, the panel keeps changing speed and flickers in waves. A steady stream of frames keeps it at one rate.
+    const ka = document.createElement("i"); ka.id = "dk-keep"; document.body.appendChild(ka);
+  }
   deckConnect();
 }
 
