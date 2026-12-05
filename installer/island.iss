@@ -31,7 +31,8 @@ Compression=lzma2/ultra64
 SolidCompression=yes
 LZMAUseSeparateProcess=yes
 #if Ver >= EncodeVer(6,6,0)
-WizardStyle=modern dynamic
+; always dark, like the island itself (dynamic followed Windows: light on light-mode PCs)
+WizardStyle=modern dark includetitlebar hidebevels
 #else
 WizardStyle=modern
 #endif
@@ -207,8 +208,10 @@ begin
   RbBal.Top := Y + ScaleY(21);
   RbFull.Top := Y + ScaleY(42);
   Feats.Top := Y + ScaleY(68);
-  LbTotal.Top := LightPage.SurfaceHeight - ScaleY(18);
-  Feats.Height := LbTotal.Top - Feats.Top - ScaleY(8);
+  Feats.Height := ScaleY(21) * {#FEAT_N} + ScaleY(6);          { just the rows, no empty box under them }
+  if Feats.Top + Feats.Height > LightPage.SurfaceHeight - ScaleY(28) then
+    Feats.Height := LightPage.SurfaceHeight - ScaleY(28) - Feats.Top;
+  LbTotal.Top := Feats.Top + Feats.Height + ScaleY(10);
 end;
 
 procedure InitializeWizard();
