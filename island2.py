@@ -1556,6 +1556,92 @@ class DashWin(QWidget):
             self.dbridge.push.emit(fn, a if isinstance(a, str) else json.dumps(a))
 
 
+class DashProc(QObject):
+    """r70: the dashboard in its own process (island_dash.py): the deck page from the island's own server, in its PC layout,
+    on its screen's GPU. Same face to the Host as DashWin: ready, js(), winId(), close(). Its updates go over the deck
+    stream (Host.js -> LanServer.broadcast), its taps come back as deck actions."""
+    def __init__(self, host, scr, gpu):
+        super().__init__(None)
+        self.host, self.scr, self.gpu = host, scr, gpu
+        self.ready, self.hwnd, self.closing, self.t0 = True, 0, False, time.time()
+        g = scr.geometry()
+        url = f"http://127.0.0.1:{island_dev.LAN_PORT}/deck?k={urllib.parse.quote(host.lan.token)}#dash"
+        self.p = QProcess(self)
+        self.p.readyReadStandardOutput.connect(self.on_out)
+        self.p.finished.connect(self.on_done)
+        self.p.start(sys.executable, [os.path.join(HERE, "island_dash.py"), url, str(g.left()), str(g.top()),
+                                      str(host.dash_zoom()), str(-1 if gpu is None else gpu), str(os.getpid())])
+        print(f"dashboard: own process, drawing on {self.gpu_name()}")
+
+    def gpu_name(self):
+        if self.gpu is None:
+            return "Windows' choice of GPU"
+        return next((a[1] for a in GPU_ADS if a[0] == self.gpu), f"GPU {self.gpu}")
+
+    def on_out(self):
+        try:
+            raw = bytes(self.p.readAllStandardOutput()).decode("utf-8", "replace")
+        except RuntimeError:
+            return
+        for line in raw.splitlines():
+            k, _, v = line.strip().partition(" ")
+            if k == "hwnd":
+                try:
+                    self.hwnd = int(v)
+                except ValueError:
+                    pass
+            elif k == "zoom":
+                try:
+                    z = round(float(v), 2)
+                except ValueError:
+                    continue
+                self.host.state["dash_zoom"] = z
+                self.host.save_state()
+                print(f"dashboard: zoom {round(z * 100)}% (kept)")
+            elif k == "loaded":
+                print(f"dashboard: page {'ready' if v == 'ok' else 'failed to load, trying again'}")
+            elif k in ("log", "js"):
+                print(f"dashboard: {'js ' if k == 'js' else ''}{v}")
+
+    def on_done(self, code, _status=None):
+        if self.closing:
+            return
+        h = self.host
+        h._dashproc_bad = getattr(h, "_dashproc_bad", 0) + 1
+        print(f"dashboard: its process ended (exit {code}) - opening it again")
+        if getattr(h, "dash", None) is self:
+            h.dash = None
+            QTimer.singleShot(1500, lambda scr=self.scr: h.set_dash(scr) if getattr(h, "dash", None) is None else None)
+
+    def tell(self, c):
+        try:
+            if self.p.state() != QProcess.NotRunning:
+                self.p.write((c + "\n").encode())
+        except RuntimeError:
+            pass
+
+    def js(self, fn, a):
+        pass                                  # it's a deck: the deck stream already carries every update
+
+    def winId(self):
+        return self.hwnd
+
+    def reload(self):
+        self.tell("reload")
+
+    def close(self):
+        self.closing = True
+        self.tell("quit")
+        QTimer.singleShot(2500, self.kill)
+
+    def kill(self):
+        try:
+            if self.p.state() != QProcess.NotRunning:
+                self.p.kill()
+        except RuntimeError:
+            pass
+
+
 class DeskBridge(QObject):
     """The desktop widgets' way back (DESK_SEND in ui.html)."""
     push = Signal(str, str)                   # r59: updates to the page (see Bridge)
@@ -2545,13 +2631,22 @@ class Host(QWidget):
         else:
             g = scr.geometry()
             self.state["dash"] = [scr.name(), g.left(), g.top()]
-            self.dash = DashWin(self, scr)
+            self.dash = self.make_dash(scr)
             n = next((i + 1 for i, x in enumerate(QGuiApplication.screens()) if self.skey(x) == self.skey(scr)), "?")
             print(f"dashboard: on {scr.name()} (monitor {n})")
             if self.ready:
                 self.hud("screen", f"Dashboard on monitor {n}", act=["Close"], cb=[lambda: self.set_dash(None)], ms=3500)
         self.save_state()
         self.sound_sync()
+
+    def make_dash(self, scr):
+        """r70: the dashboard in its own process (island_dash.py, its screen's GPU) when the deck server runs; the old
+        in-process window if not, if that process failed twice, or with the "dash_inproc" setting."""
+        if (self.lan is not None and not self.settings.get("dash_inproc") and getattr(self, "_dashproc_bad", 0) < 2
+                and os.path.exists(os.path.join(HERE, "island_dash.py"))):
+            g = scr.geometry()
+            return DashProc(self, scr, gpu_for(g.left(), g.top()))
+        return DashWin(self, scr)
 
     def dash_screen(self):
         want = self.state.get("dash")
@@ -5899,7 +5994,9 @@ class Host(QWidget):
             self.sound_sync()
             if self.deck_n > was:
                 print(f"deck: connected ({self.deck_n} open)")
-                self.hud("screen", "Deck connected", ms=1400)
+                d = getattr(self, "dash", None)
+                if not (isinstance(d, DashProc) and time.time() - d.t0 < 30):     # r70: not when it's the dashboard
+                    self.hud("screen", "Deck connected", ms=1400)
         elif kind == "deck_hello":
             self.deck_snapshot()
         elif kind == "deck_do":
@@ -5908,7 +6005,10 @@ class Host(QWidget):
     def deck_action(self, name, a):
         """A tap on a deck: the phone / tablet ones (over the LAN) and the PC's dashboard (r65)."""
         try:
-            if name == "cmd":
+            if name == "dash_close":                         # r70: the dashboard's own process asks over the deck stream
+                if isinstance(getattr(self, "dash", None), DashProc):
+                    self.set_dash(None)
+            elif name == "cmd":
                 self.handle_cmd(str(a or "")[:200])
             elif name == "deck_tiles":
                 self.save_deck_tiles(a)
@@ -8353,7 +8453,9 @@ class Host(QWidget):
             print("ui.html changed -> live reload")
             self.reload_all()
             for w in (getattr(self, "dash", None), getattr(self, "desk", None)):   # the dashboard + desktop widgets too
-                if w is not None:
+                if isinstance(w, DashProc):
+                    w.reload()                        # r70: its own process
+                elif w is not None:
                     w.ready = False
                     w.view.reload()
 
@@ -8598,6 +8700,10 @@ def render_level():
 DXGI_PROBE = r'''
 import ctypes, json
 from ctypes import wintypes
+try:
+    ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))     # r70: real pixels, like Qt's screen corners
+except Exception:
+    pass
 class LUID(ctypes.Structure):
     _fields_ = [("Low", wintypes.DWORD), ("High", wintypes.LONG)]
 class DESC1(ctypes.Structure):
@@ -8645,14 +8751,32 @@ print(json.dumps(ads))
 '''
 
 
+GPU_ADS = []          # r70: what DXGI_PROBE found: [index, name, screens, software, vram, ["WxH@X,Y", ...]]
+
+
+def gpu_for(x, y):
+    """r70: DXGI index of the GPU that drives the screen whose top-left corner is x, y (Qt's screen geometry), or None."""
+    for a in GPU_ADS:
+        if len(a) < 6 or a[3]:
+            continue
+        for r in a[5]:
+            try:
+                cx, cy = r.split("@", 1)[1].split(",")
+                if int(cx) == int(x) and int(cy) == int(y):
+                    return int(a[0])
+            except Exception:
+                pass
+    return None
+
+
 def gpu_match():
-    """r69: draw on the GPU that drives the screens. With the laptop's GPU switch on "Ultimate" the NVIDIA card drives every
-    screen, but Windows still lists the Intel chip first for this app (power saving), so Qt and Chromium drew the island on the
-    Intel chip and every frame had to be copied across to the NVIDIA card: the see-through windows flickered. If the first GPU
-    drives no screen, QT_D3D_ADAPTER_INDEX points Qt at the one that does (Qt WebEngine hands that GPU to Chromium too);
-    if the screens are split across both GPUs, the dedicated one draws.
-    The GPU list comes from a child process (same pythonw.exe, so the same order), so a bad driver can't take the island down.
-    Returns a line for the log. `--no-gpu-match` turns it off."""
+    """Draw on the GPU that drives the island's own screen.
+    r69/r69b tried one GPU for everything: with Armoury Crate "Ultimate" the laptop panel (the dashboard) is on the NVIDIA and
+    the monitor (the island) on the Intel, so whichever GPU one process draws on, one of its windows has every frame copied
+    across to the other card, and the island blinked either way. r70: the island draws on its own screen's GPU and the
+    dashboard is its own process (island_dash.py) on its screen's GPU: nothing crosses. QT_D3D_ADAPTER_INDEX points Qt at it
+    (Qt WebEngine hands the same GPU to Chromium). The GPU list comes from a child process (same pythonw.exe, so the same
+    order), so a bad driver can't take the island down. Returns a line for the log. `--no-gpu-match` turns it off."""
     if sys.platform != "win32" or "--no-gpu-match" in sys.argv or os.environ.get("QT_D3D_ADAPTER_INDEX"):
         return ""
     import subprocess
@@ -8662,23 +8786,26 @@ def gpu_match():
         ads = json.loads((r.stdout or "").strip().splitlines()[-1])
     except Exception:
         return f"gpu: couldn't list the GPUs (exit {r.returncode}: {(r.stderr or '').strip()[-160:]})"
-    hw = [a for a in ads if not a[3]]
+    GPU_ADS[:] = [a for a in ads if isinstance(a, list) and len(a) >= 4]
+    hw = [a for a in GPU_ADS if not a[3]]
     if not hw:
         return ""
     lst = ", ".join(f"{a[0]} {a[1]} ({' '.join(a[5]) if len(a) > 5 and a[5] else f'{a[2]} screens' if a[2] else 'no screen'})" for a in hw)
-    scr = [a for a in hw if a[2]]
-    if not scr:
-        return f"gpu: {lst} -> drawing on {hw[0][1]}"
-    # r69b: screens split across the two GPUs (Armoury Crate "Ultimate": the laptop panel on the NVIDIA, the monitor still on
-    # the Intel): draw on the dedicated one. NVIDIA draws -> Intel shows is the path hybrid graphics is built for; the other
-    # way round (Intel drawing for a screen on the NVIDIA) made the island blink while the dashboard + the record ran.
-    tgt = max(scr, key=lambda a: a[4] if len(a) > 4 else 0) if len(scr) > 1 else scr[0]
-    if tgt[0] == hw[0][0]:
-        return f"gpu: {lst} -> drawing on {tgt[1]}"
-    os.environ["QT_D3D_ADAPTER_INDEX"] = str(tgt[0])
-    why = "the screens are split across the GPUs" if len(scr) > 1 else f"{hw[0][1]} drives no screen"
-    return f"gpu: {lst} -> {why}, drawing on {tgt[1]} instead of {hw[0][1]}"
-
+    try:
+        with open(STATE_FILE, encoding="utf-8") as f:
+            sx, sy = (json.load(f).get("screen_xy") or [0, 0])[:2]
+    except Exception:
+        sx, sy = 0, 0
+    gi = gpu_for(sx, sy)
+    if gi is None:
+        gi = gpu_for(0, 0)                                     # the main screen
+    if gi is None:
+        return f"gpu: {lst} -> drawing on {hw[0][1]} (couldn't tell which GPU drives the island's screen)"
+    name = next((a[1] for a in hw if a[0] == gi), "?")
+    if gi == 0:
+        return f"gpu: {lst} -> drawing on {name} (drives the island's screen)"
+    os.environ["QT_D3D_ADAPTER_INDEX"] = str(gi)
+    return f"gpu: {lst} -> drawing on {name} (drives the island's screen) instead of {hw[0][1]}"
 
 def main():
     global NO_CT
