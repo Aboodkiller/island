@@ -33,14 +33,13 @@ $env:PIP_DISABLE_PIP_VERSION_CHECK = "1"
 if ($LASTEXITCODE) { throw "pip install failed" }
 & $py "$root\check_qt.py"
 if ($LASTEXITCODE) { throw "Qt WebEngine is incomplete" }
-# developer-only parts of PySide6 (C++ headers, binding descriptions, Qt's design tools): the island never loads them
-$ps6 = "$work\python\Lib\site-packages\PySide6"
-foreach ($d in "include", "typesystems", "glue", "doc", "examples", "scripts") {
-    if (Test-Path "$ps6\$d") { Remove-Item "$ps6\$d" -Recurse -Force }
-}
-foreach ($exe in "designer.exe", "linguist.exe", "assistant.exe", "lupdate.exe", "lrelease.exe", "qmllint.exe", "qmlformat.exe", "qmlls.exe", "balsam.exe", "balsamui.exe") {
-    if (Test-Path "$ps6\$exe") { Remove-Item "$ps6\$exe" -Force }
-}
+# everything of Qt the island never loads (3D, QML, charts, ffmpeg, designer, debug packs, other languages) and tkinter:
+# about 330 MB unpacked, ~60 MB off the download (installer/trim_qt.py works out what's needed from the DLL imports)
+& $py -m pip install --no-cache-dir --no-warn-script-location pefile
+if ($LASTEXITCODE) { throw "pip install pefile failed" }
+& $py "$PSScriptRoot\trim_qt.py" "$work\python"
+if ($LASTEXITCODE) { throw "trim_qt failed" }
+& $py -m pip uninstall -y pefile
 Get-ChildItem "$work\python" -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
 & $py "$root\check_qt.py"
 if ($LASTEXITCODE) { throw "trimming broke Qt WebEngine" }

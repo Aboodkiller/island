@@ -5,6 +5,8 @@ volume/brightness, timers, notifications, desktop widgets and a phone remote, al
 
 ## Install (Windows 10/11)
 1. Download **[Island-Setup.exe](https://github.com/Aboodkiller/island/releases/download/beta/Island-Setup.exe)** and run it.
+   Stuck or crawling ("4 days left")? GitHub sometimes hands out a slow server: cancel it and click the link again
+   (it usually comes in fast the second time), or use a download manager.
 2. Windows may say *"Windows protected your PC"*: click **More info**, then **Run anyway** (the installer isn't code-signed).
 3. Click through: Next, Install, Finish. No admin rights, and no Python or anything else to install first: it brings its own.
 4. **Which Island?** **Everything** is the full thing. **Tery** is just the player, a big clock, timers and the
