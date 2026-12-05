@@ -800,8 +800,14 @@ def run(home, test=False):
             self.page.setWebChannel(self.channel)
             self.page.loadFinished.connect(self.loaded)
             self.page.setHtml(PAGE, QUrl.fromLocalFile(os.path.join(HERE, "setup.html")))   # fonts/ resolve next to it
-            self.resize(1040, 720)
-            self.setMinimumSize(760, 560)
+            self.setMinimumSize(760, 540)
+            try:                                                # fits small laptop screens (1366x768: under the taskbar)
+                from PySide6.QtGui import QGuiApplication
+                av = QGuiApplication.primaryScreen().availableGeometry()
+                self.resize(min(1040, av.width() - 40), min(720, av.height() - 30))
+                self.move(av.left() + (av.width() - self.width()) // 2, av.top() + max(0, (av.height() - self.height() - 30) // 2))
+            except Exception:
+                self.resize(1040, 720)
             self.server = None
             if not test:
                 self.server = QLocalServer(self)

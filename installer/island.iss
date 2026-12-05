@@ -18,6 +18,7 @@ AppSupportURL=https://github.com/Aboodkiller/island/issues
 AppUpdatesURL=https://github.com/Aboodkiller/island/releases
 DefaultDirName={localappdata}\Island
 DisableProgramGroupPage=yes
+DisableWelcomePage=no
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -208,7 +209,7 @@ begin
   RbBal.Top := Y + ScaleY(21);
   RbFull.Top := Y + ScaleY(42);
   Feats.Top := Y + ScaleY(68);
-  Feats.Height := ScaleY(21) * {#FEAT_N} + ScaleY(6);          { just the rows, no empty box under them }
+  Feats.Height := ScaleY(17) * {#FEAT_N} + ScaleY(8);          { just the rows, no empty box under them }
   if Feats.Top + Feats.Height > LightPage.SurfaceHeight - ScaleY(28) then
     Feats.Height := LightPage.SurfaceHeight - ScaleY(28) - Feats.Top;
   LbTotal.Top := Feats.Top + Feats.Height + ScaleY(10);

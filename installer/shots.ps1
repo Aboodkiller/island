@@ -22,6 +22,8 @@ function Stop-Shot {
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
 
+(New-Object -ComObject Shell.Application).MinimizeAll()    # a clean desktop behind the installer
+Start-Sleep -Seconds 2
 $p = Start-Process $Exe -ArgumentList "/DIR=`"$Dir`"" -PassThru
 Start-Sleep -Seconds 8
 $n = 0
@@ -39,6 +41,15 @@ Shot "after-01-island-and-setup"
 $null = $ws.AppActivate("Island Setup")
 Start-Sleep -Seconds 2
 Shot "after-02-setup"
+# a sample student's answers through Setup's own savers, then Setup closes and the island shows the day
+$py = Join-Path $Dir "python\python.exe"
+& $py (Join-Path $PSScriptRoot "fill_sample.py") $Dir *> (Join-Path $out "fill_sample.log")
+Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match "island_setup\.py" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Start-Sleep -Seconds 6
+Shot "after-03-island"
+& $py (Join-Path $PSScriptRoot "fill_sample.py") $Dir --open *>> (Join-Path $out "fill_sample.log")
+Start-Sleep -Seconds 3
+Shot "after-04-panel"
 Stop-Shot
 Start-Sleep -Seconds 3
 $u = Join-Path $Dir "unins000.exe"
