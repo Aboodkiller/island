@@ -223,11 +223,9 @@ begin
   if PcGB > 0 then LbPc.Caption := Format('This PC has %d GB of RAM.', [PcGB]) else LbPc.Caption := '';
   RbKeep := AddRadio('Keep my current settings (Island is already on this PC)');
   RbKeep.Visible := False;
-  RbLite := AddRadio(Format('Lite: for 8-16 GB laptops. Lighter engine, no desktop widgets  (about %s GB)',
-    [GB1(PresetMB({#W_base_lite}, True, False))]));
+  RbLite := AddRadio(Format('Lite: for 8-16 GB laptops. Lighter engine, no desktop widgets  (about %s GB)', [GB1(PresetMB({#W_base_lite}, True, False))]));
   RbBal := AddRadio(Format('Balanced: everything, sized for this PC  (about %s GB)', [GB1(PresetMB({#W_base_auto}, False, True))]));
-  RbFull := AddRadio(Format('Full: everything, and the player kept loaded so it pops out instantly  (about %s GB)',
-    [GB1(PresetMB({#W_base_full}, False, True))]));
+  RbFull := AddRadio(Format('Full: everything, and the player kept loaded so it pops out instantly  (about %s GB)', [GB1(PresetMB({#W_base_full}, False, True))]));
   Feats := TNewCheckListBox.Create(LightPage);
   Feats.Parent := LightPage.Surface;
   Feats.Left := 0;
