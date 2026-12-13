@@ -110,6 +110,11 @@ WATCHDOG_FILE = os.path.join(HERE, "island_watchdog.pyw")
 LOG_MAX = 3 * 2**20                # island.log rotates to island.prev.log past this size
 APP_ID = "abood-island2"
 WIN = sys.platform == "win32"
+MAC = sys.platform == "darwin"
+if MAC:
+    import island_mac                  # the Mac layer: notch panel, now playing, apps, idle, fullscreen (PyObjC)
+    if not hasattr(os, "startfile"):   # files, folders, links and apps open the Mac way (`open`)
+        os.startfile = lambda p, *a, **k: island_mac.open_path(p)
 WIN_W, WIN_H = 780, 820          # fixed transparent window; the island lives inside it
 EDGE = 0                         # the island's own CSS margin (8px) keeps it off the screen edge
 CITY = ("Amman", 31.95, 35.93)
@@ -329,7 +334,7 @@ else:
         return None
 
     def idle_seconds():
-        return 0.0
+        return island_mac.idle_seconds() if MAC else 0.0
 
     def set_blur(hwnd, on):
         pass
@@ -351,6 +356,9 @@ def set_click_through(widget, on):
 
 
 def chime(kind="info"):
+    if MAC:
+        island_mac.chime(kind)
+        return
     try:
         import winsound
         winsound.MessageBeep({"water": winsound.MB_OK, "nag": winsound.MB_ICONEXCLAMATION}.get(
@@ -1229,9 +1237,9 @@ class NotifyWorker(threading.Thread):
 
 
 def foreground_exe():
-    """Lower-case exe name of the foreground window (Windows), or ''."""
+    """Lower-case exe name of the foreground window (Windows), or ''. On a Mac: the front app as "name.exe"."""
     if not WIN:
-        return ""
+        return island_mac.frontmost_exe() if MAC else ""
     try:
         import psutil
         pid = wintypes.DWORD()
@@ -1244,7 +1252,7 @@ def foreground_exe():
 def focus_app(exe_name):
     """Bring the first visible window of exe_name to the front. True if found."""
     if not WIN:
-        return False
+        return island_mac.activate(exe_name) if MAC else False
     try:
         import psutil
         pids = {p.pid for p in psutil.process_iter(["name"]) if (p.info["name"] or "").lower() == exe_name}
@@ -2203,6 +2211,8 @@ class Host(QWidget):
         super().__init__(None)
         self.model = core.Model()
         self.state = self.load_state()
+        if MAC and "compact" not in self.state:     # r81: a Mac starts as the small notch (the menu bar stays usable)
+            self.state["compact"] = True
         self.popw = self.popw_warm = None          # the popped-out player window / its waiting copy
         if not self.state.get("home43"):          # r43: the player pops out now, so the island goes home: top, dead centre
             self.state.update(home43=True, dock="top", anchor=None)
@@ -2246,7 +2256,7 @@ class Host(QWidget):
         self.prev_button = False
         self.anim = None
 
-        self.media = MediaWorker(lambda m: self.media_sig.emit(m))
+        self.media = (island_mac.MediaWorker if MAC else MediaWorker)(lambda m: self.media_sig.emit(m))
         self.media_sig.connect(self.push_media)
         self.wx_sig.connect(lambda w: (self.js("wx", w), self.wx_alerts(w)))
         self.sys = SysStats()
@@ -2547,6 +2557,8 @@ class Host(QWidget):
     def place(self):
         self.setGeometry(self.target_geom())
         self.push_shift()
+        if MAC:
+            self.mac_panel()
         if not self.ready:   # until the UI reports its real size, assume the collapsed pill
             w, h = (580, 46) if self.dock == "top" else (66, 292)
             w, h = int(w * self.zoom), int(h * self.zoom)
@@ -2554,6 +2566,21 @@ class Host(QWidget):
             x = (W - w) // 2 if self.dock == "top" else (8 if self.dock == "left" else W - 8 - w)
             y = 8 if self.dock == "top" else (H - h) // 2
             self.rect = QRect(x - 4, y - 4, w + 8, h + 8)
+
+    # ---------------------------------------------------------- Mac: the notch panel
+    def mac_panel(self):
+        """Above the menu bar on every Space and over fullscreen apps, no focus stealing (Boring Notch's panel), and
+        tell the page the camera housing's size so the closed island leaves it a gap."""
+        island_mac.make_panel(self)
+        try:
+            n = island_mac.notch(self.screen())
+        except Exception as e:
+            n = None
+            print("mac notch:", e)
+        if n != getattr(self, "_mac_notch", "?"):
+            self._mac_notch = n
+            print("mac: notch", n)
+        self.js("cam", n)
 
     # ---------------------------------------------------------- js
     def page_freeze(self):
@@ -3557,8 +3584,10 @@ class Host(QWidget):
             self.buddy_arm()
             if getattr(self, "_devbat", None):
                 self.push_devbat()
-            if WIN and not self.apps_cat:
+            if (WIN or MAC) and not self.apps_cat:
                 QTimer.singleShot(8000, lambda: self.refresh_apps(False))
+            if MAC:
+                QTimer.singleShot(300, self.mac_panel)
             if self.state.get("dash") and getattr(self, "dash", None) is None:
                 scr = self.dash_screen()
                 if scr is not None:
@@ -4080,9 +4109,13 @@ class Host(QWidget):
         if getattr(self, "_sp_now", None) and self._sp_now.get("on") != self.sp_live():
             self.sp_now_push()          # Spotify closed / opened: the deck's library says so
         # hide over fullscreen apps on the same monitor
-        if WIN:
-            fs = fullscreen_monitor(self.own_hwnds())
-            mine = monitor_of(int(self.winId()))
+        if WIN or (MAC and self.settings.get("hide_fs", False)):
+            if MAC:                                  # a Mac: only when asked (the notch shows over fullscreen apps by default)
+                fs = 1 if island_mac.fullscreen_on(self.screen()) else None
+                mine = 1
+            else:
+                fs = fullscreen_monitor(self.own_hwnds())
+                mine = monitor_of(int(self.winId()))
             hide = fs is not None and fs == mine and not self.dragging
             pw = getattr(self, "popw", None)
             if pw is not None and pw.ready:
@@ -4115,8 +4148,10 @@ class Host(QWidget):
                             "game", f"Played {m // 60}h {m % 60:02d}m" if m >= 60 else f"Played {m} min",
                             r=f"CPU peaked at {p}°" if p else "welcome back", ms=4200))
                     self.click_through = None
-                    if self.media.loop and getattr(self.media, "wake", None):   # fresh song info right away
+                    if getattr(self.media, "loop", None) and getattr(self.media, "wake", None):   # fresh song info now
                         self.media.loop.call_soon_threadsafe(self.media.wake.set)
+                    elif MAC:
+                        self.media.wake.set()
                     if self.toasts:
                         self.drop_stale_toasts()
         pw = getattr(self, "popw", None)
@@ -6699,6 +6734,8 @@ class Host(QWidget):
         u = str(url or "")
         if WIN:
             os.startfile(u)
+        elif MAC:
+            island_mac.open_path(u)
         return "browser"
 
     def open_chat(self, cat):
@@ -7018,6 +7055,8 @@ class Host(QWidget):
         elif name == "shelf_dir":
             if WIN:
                 QProcess.startDetached("explorer.exe", ["/select,", os.path.normpath(pth)])
+            elif MAC:
+                island_mac.reveal(pth)
         elif name == "shelf_drag":
             QTimer.singleShot(0, lambda: self.shelf_drag(pth))
 
@@ -7092,7 +7131,7 @@ class Host(QWidget):
 
     # ---- the "+" picker: every app in the Start menu, incl. Store/MSIX apps
     def refresh_apps(self, push):
-        if not WIN:
+        if not WIN and not MAC:
             return
         if getattr(self, "_apps_busy", False):
             self._apps_want = getattr(self, "_apps_want", False) or push     # answer the picker when it lands
@@ -7102,7 +7141,7 @@ class Host(QWidget):
         def run():
             lst = []
             try:
-                lst = island_win.start_apps()
+                lst = island_mac.list_apps() if MAC else island_win.start_apps()
             finally:
                 self.win_sig.emit(("apps", (lst, push)))
         threading.Thread(target=run, daemon=True).start()
@@ -7114,6 +7153,8 @@ class Host(QWidget):
         a = next((x for x in (self.apps_cat or []) if x["appid"] == appid), None)
         if not a:
             return None
+        if MAC:                                    # a Mac app is its .app folder
+            return dict(name=a["name"][:20], path=a.get("path") or a["appid"][4:])
         lnk = island_win.start_lnk(a["name"])
         return dict(name=a["name"][:20], path=lnk) if lnk else dict(name=a["name"][:20], app=appid)
 
@@ -7193,6 +7234,9 @@ class Host(QWidget):
                 user32.AllowSetForegroundWindow(-1)          # ASFW_ANY: the app may take the front itself
             except Exception:
                 pass
+        if MAC:
+            island_mac.open_app(path or (appid or "")[4:] or name)
+            return
         if appid:
             try:
                 os.startfile("shell:AppsFolder\\" + appid)

@@ -318,7 +318,7 @@ body.rimon.playing-now:not(.away) #isl.s-pill:not(.tucked) .rim{opacity:.9;anima
 .cl.ask{animation:clp 1.4s ease-in-out infinite}
 @keyframes clp{0%,100%{box-shadow:0 0 0 0 rgba(217,119,87,0)}50%{box-shadow:0 0 12px 2px rgba(217,119,87,.6)}}
 .dot-late{width:7px;height:7px;border-radius:50%;background:var(--bad);box-shadow:0 0 8px var(--bad);flex:none}
-.mini-side{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 0;font-size:11px;height:100%}
+.mini-side{display:flex;flex-direction:column;align-items:center;gap:9px;padding:12px 0 11px;font-size:11px;height:100%}
 .mini-side .cd{font-weight:800;font-size:11.5px;line-height:1}
 .mini-side .clock{font-weight:800;font-size:10.5px;font-variant-numeric:tabular-nums;margin-top:auto}
 .mini-side .cl{padding:2px 5px;font-size:11px}
@@ -2449,6 +2449,85 @@ body.away .mini-media .art::before,body.away .art.mm::before,body.away .live>.ar
 #dk-keep{position:fixed;right:0;bottom:0;width:2px;height:2px;background:#0b0c10;opacity:.02;pointer-events:none;z-index:1;
   will-change:transform;animation:dkKeep 1s linear infinite}
 @keyframes dkKeep{to{transform:rotate(360deg)}}
+/* r79: focus mini player in the pill + the Focus chip in the panel header */
+.fmp{gap:10px}
+.fmp-art{flex:none;cursor:pointer;display:flex}
+.fmp-art .art{width:30px;height:30px;border-radius:8px;box-shadow:0 3px 10px rgba(0,0,0,.45)}
+.fmp-art.playing .art{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--glowc) 70%,transparent),0 3px 12px color-mix(in srgb,var(--glowc) 30%,transparent)}
+.fmp-clk{--fh:27px;flex:none;cursor:pointer}
+.fmp-clk .fd b{text-shadow:0 0 9px color-mix(in srgb,var(--fc) 35%,transparent)}
+.fmp-clk .fc i{background:var(--fc);box-shadow:0 0 4px var(--fc)}
+.fmp-clk.paused{opacity:.5}
+.fmp-meta{display:flex;flex-direction:column;gap:5px;min-width:0;max-width:150px;cursor:pointer}
+.fmp-k{font-size:10px;letter-spacing:.09em;text-transform:uppercase;font-weight:750;color:var(--fc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fmp-k b{color:var(--fg);font-weight:650;letter-spacing:.02em;text-transform:none}
+.fmp-bar{display:block;width:92px;height:3px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden}
+.fmp-bar b{display:block;width:0;height:100%;background:var(--fc);border-radius:inherit;transition:width .9s linear}
+.fmm .cd{font-family:var(--mono,"Geist Mono",Consolas,monospace);font-variant-numeric:tabular-nums;cursor:pointer}
+.fchip{color:var(--fg)}
+.fchip.on{color:var(--fc);background:color-mix(in srgb,var(--fc) 14%,transparent);gap:6px}
+.fchip.on b{font-family:var(--mono,"Geist Mono",Consolas,monospace);font-variant-numeric:tabular-nums;color:var(--fg)}
+.fchip.on i{background:rgba(255,255,255,.08);font-size:10px;color:var(--mut)}
+.fpick{display:flex;align-items:center;gap:4px;height:30px;padding:0 4px 0 10px;border-radius:15px;background:rgba(255,255,255,.05);color:#c084fc}
+.fpick span{min-width:30px;height:24px;padding:0 7px;border-radius:12px;display:grid;place-items:center;font-size:12px;font-weight:650;cursor:pointer;color:var(--fg);background:rgba(255,255,255,.07);font-variant-numeric:tabular-nums}
+.fpick span:hover{background:color-mix(in srgb,#c084fc 32%,transparent)}
+.fpick i{font-style:normal;padding:0 7px;color:var(--mut);cursor:pointer;font-size:11px}
+/* nightly 11 Dec: the picker never shrinks; hover / press on the focus chip, its ✕ and the picker; last length marked */
+.fpick{flex:none}
+.fpick span{transition:background .15s,transform .12s}
+.fpick span:active{transform:scale(.92)}
+.fpick span.last{box-shadow:inset 0 0 0 1px color-mix(in srgb,#c084fc 60%,transparent)}
+.fpick i:hover{color:var(--fg)}
+.fchip{transition:background .15s,transform .12s}
+.fchip:active{transform:scale(.96)}
+.fchip.on:hover{background:color-mix(in srgb,var(--fc) 24%,transparent);color:var(--fc)}
+.fchip.on i{transition:background .15s,color .15s}
+.fchip.on i:hover{background:color-mix(in srgb,var(--bad,#f87171) 28%,transparent);color:#fff}
+/* r80: the side island, redone */
+.sv{position:relative;display:flex;flex-direction:column;align-items:center;gap:15px;padding:17px 0 16px;height:100%}
+.sv-clk{display:flex;flex-direction:column;align-items:center;line-height:1;font-weight:800;font-size:16.5px;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.sv-clk i{font-style:normal;font-size:8.5px;font-weight:750;letter-spacing:.16em;text-transform:uppercase;color:var(--mut);margin-top:4px}
+.sv-dot{position:absolute;top:11px;width:6px;height:6px;border-radius:50%;background:var(--dc);box-shadow:0 0 8px var(--dc)}
+.sv-fm{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;transition:transform .12s}
+.sv-fm:active{transform:scale(.95)}
+.sv-fm .flip{--fh:25px}
+.sv-fm .fd b{text-shadow:0 0 8px color-mix(in srgb,var(--fc) 35%,transparent)}
+.sv-fm.paused .flip{opacity:.45}
+.sv-k{font-size:8.5px;letter-spacing:.15em;text-transform:uppercase;font-weight:800;color:var(--fc);margin-bottom:2px}
+.sv-bar{display:block;width:40px;height:3px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:5px}
+.sv-bar b{display:block;width:0;height:100%;background:var(--fc);border-radius:inherit;transition:width .9s linear}
+.sv-it{display:flex;flex-direction:column;align-items:center;gap:6px}
+.sv-it b{font-size:12.5px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.sv-it>span{font-size:9.5px;color:var(--mut);font-weight:650;line-height:1;margin-top:-2px}
+.sv-m{display:flex;flex-direction:column;align-items:center;gap:7px;cursor:pointer}
+.sv-m .art{width:46px;height:46px;border-radius:13px;transition:transform .2s var(--soft,ease),box-shadow .5s}
+.sv-m:hover .art{transform:scale(1.06)}
+.sv-m.playing .art{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--glowc) 65%,transparent),0 6px 18px color-mix(in srgb,var(--glowc) 35%,transparent)}
+.sv-m .eq{height:11px}.sv-m .eq i{height:11px}
+.sv-pz{color:var(--mut);display:grid;height:11px;opacity:.8}
+.sv-chip{font-size:10px;font-weight:750;padding:3px 8px;border-radius:99px;font-variant-numeric:tabular-nums;line-height:1.2}
+.sv-w{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:#22d3ee;line-height:1}
+.sv-w b{font-weight:750;font-variant-numeric:tabular-nums}
+.svm-t{display:flex;flex-direction:column;align-items:center;line-height:1.05;cursor:pointer;font-family:var(--mono,"Geist Mono",Consolas,monospace);font-weight:700;font-size:13px;color:var(--fc);font-variant-numeric:tabular-nums}
+.svm-t b+b{opacity:.7;font-size:11.5px}
+.svm-t.paused{color:var(--mut)}
+.mini-side .art.mm{border-radius:7px}
+/* r81: Mac notch - the closed island splits around the camera */
+.pill-top.cg{gap:0;padding:0 16px 0 10px}
+.pill-top.cg .wing{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:12px;overflow:hidden}
+.pill-top.cg .wl{justify-content:flex-start}
+.pill-top.cg .wr{justify-content:flex-end}
+.pill-top.cg .camgap,.mini.cg .camgap{flex:none;height:100%;display:block}
+.pill-top.cg .main{flex:0 1 auto}
+.pill-top.cg .mini-media{flex:0 3 auto}
+.mini.cg{gap:0}
+.mini.cg .wing{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:8px}
+.mini.cg .wr{justify-content:flex-end}
+.dw-h.cg{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.dw-h.cg .dw-g{display:flex;align-items:center;gap:4px;min-width:0}
+.dw-h.cg .dw-g2{justify-content:flex-end}
+.dw-h.cg .dw-g2 .dw-r{margin-left:10px}
+.dw-h.cg .dw-cam{display:block;height:1px}
 </style>
 </head>
 <body class="dock-top" style="transition:translate .5s cubic-bezier(.22,1,.36,1)">
@@ -2648,8 +2727,8 @@ function hudNeed(h) {            // a HUD with a long title / right text grows (
 }
 function miniSize(side) {
   const d = S.data, extra = (mediaOn() ? 1 : 0) + (S.ai ? 1 : 0);
-  if (side) return [50, 128 + extra * 28, 25];
-  return [196 + (mediaOn() ? 26 : 0) + (S.ai ? 50 : 0) + (d && d.late ? 15 : 0) + extrasW(), 36, 18];
+  if (side) return [50, S.miniSideH || 128 + extra * 28, 25];       // r80: measured, see renderMini
+  return [196 + (mediaOn() ? 26 : 0) + (S.ai ? 50 : 0) + (d && d.late ? 15 : 0) + extrasW() + (camOn() ? S.cam.w + 40 : 0), 36, 18];
 }
 function size(mode) {
   if (mode === "dash") return [window.innerWidth, window.innerHeight, 0];
@@ -2670,7 +2749,7 @@ function size(mode) {
   const ly = lyrShown() ? 58 : 0;
   if (!side) return ({pill:S.compact ? mini : [S.pillNat || pw,46,23], peek:dwSize(false), panel:[540,panelH(Math.min(720,vh-28)),30],
                       toast:[600,tH(false),30], live:[480,62,31], sound:[Math.max(660, pw + 20),sndH,30], music:S.mview === "full" ? mFull(false, vh) : [660,128,64], hud:[hudW,hudH,23], cmd:[580,S.cmdH || cmdH,28], imenu:[400,S.imH || 380,28], voice:[460,S.voA ? 64 + 19 * (Math.min(5, Math.ceil(S.voA / 54)) - 1) + 8 : 64,32]})[mode];
-  return ({pill:S.compact ? mini : [66,292,33], peek:dwSize(true), panel:[540,panelH(Math.min(760,vh-20)),30],
+  return ({pill:S.compact ? mini : [72,S.sideNat || 230,36], peek:dwSize(true), panel:[540,panelH(Math.min(760,vh-20)),30],
            toast:[380,tH(true),30], live:[300,84,30], sound:[360,sndH,30], music:S.mview === "full" ? mFull(true, vh) : [360,156,32], hud:[Math.min(360, hudW),hudH + 6,24], cmd:[380,S.cmdH || cmdH,26], imenu:[360,S.imH || 400,26], voice:[320,S.voA ? Math.max(120, 70 + 19 * Math.min(6, Math.ceil(S.voA / 30))) : 120,30]})[mode];
 }
 /* big player size: drag the corner grip (r31). Saved per dock (top / side); double-click the grip = default size */
@@ -2758,7 +2837,7 @@ function untuck() { if (!S.tucked) return; S.tucked = false; if (S.mode === "pil
 function setMode(mode) {
   if (DASH && mode !== "dash") return;      // the dashboard is always the board: nothing may turn it into the island
   if (POPW) { mode = "music"; S.mview = "full"; S.stay = true; }
-  if (mode === "panel" && S.mode !== "panel") S.panelFresh = true;      // r21: the content rises in when a view opens
+  if (mode === "panel" && S.mode !== "panel") { S.panelFresh = true; S.fmPick = false; }      // r21: the content rises in when a view opens
   if (mode === "peek" && S.mode !== "peek") S.peekFresh = true;
   if (mode === "pill" && S.stay && S.media && S.mode !== "music" && !DECK) { mode = "music"; S.musicKey = null; setTimeout(renderMusic, 0); }
   if (mode !== "pill") S.tucked = false;
@@ -2893,14 +2972,23 @@ function renderMini() {
   const ex = extras(true);
   const cl = ex + (S.ai ? `<span class="cl ${S.aiAsk ? "ask" : ""}" title="AI">✳${side ? "" : " " + S.ai}</span>` : "");
   let h;
-  if (!side) {
-    h = `<div class="mini" style="--c:${c}">${lead}<span class="cd" style="color:${cur ? c : "var(--fg)"}">${it ? (cur ? "" : "in ") + roll("cdm", fmt(cur ? cur.left : it.until)) : cd}</span>${art}${cl}${d && d.late ? `<span class="dot-late" title="${d.late} late"></span>` : ""}<span class="clock">${clockHTML("clk", true)}</span></div>`;
+  const FM = fmNow();
+  if (FM && side) {
+    h = `<div class="mini-side svm" style="--c:${c};--fc:${FM.col}">${art}<div class="svm-t ${FM.paused ? "paused" : ""}" data-a="fm_pause" title="${FM.paused ? "Resume" : "Pause"}"><b data-fmm></b><b data-fms></b></div>${cl}<span class="clock">${clockHTML("clks", false)}</span></div>`;
+  } else if (FM) {
+    h = `<div class="mini fmm ${camOn() ? "cg" : ""}" style="--c:${c};--fc:${FM.col}">${camWrap(`${art}<span class="cd" data-fmt data-a="fm_pause" title="${FM.paused ? "Resume" : "Pause"}" style="color:${FM.paused ? "var(--mut)" : FM.col}"></span>`, `${cl}<span class="clock">${clockHTML("clk", true)}</span>`)}</div>`;
+  } else if (!side) {
+    h = `<div class="mini ${camOn() ? "cg" : ""}" style="--c:${c}">${camWrap(`${lead}<span class="cd" style="color:${cur ? c : "var(--fg)"}">${it ? (cur ? "" : "in ") + roll("cdm", fmt(cur ? cur.left : it.until)) : cd}</span>${art}`, `${cl}${d && d.late ? `<span class="dot-late" title="${d.late} late"></span>` : ""}<span class="clock">${clockHTML("clk", true)}</span>`)}</div>`;
     if (cur) h += `<div class="prog-line mini-line" style="--c:${c}"><b style="width:${(cur.frac*100).toFixed(1)}%"></b></div>`;
   } else {
-    h = `<div class="mini-side" style="--c:${c}">${lead}<span class="cd" style="color:${cur ? c : "var(--fg)"}">${roll("cdms", cd.replace(" ",""))}</span>${art}${cl}${d && d.late ? `<span class="dot-late"></span>` : ""}<span class="clock">${clockHTML("clks", false)}</span></div>`;
+    h = `<div class="mini-side" style="--c:${c}">${it ? lead + `<span class="cd" style="color:${cur ? c : "var(--fg)"}">${roll("cdms", cd.replace(" ",""))}</span>` : ""}${art}${cl}${d && d.late ? `<span class="dot-late"></span>` : ""}<span class="clock">${clockHTML("clks", false)}</span></div>`;
   }
-  if (S.pillH !== h) { S.pillH = h; $("L-pill").innerHTML = h; }
-}
+  if (S.pillH !== h) { S.pillH = h; $("L-pill").innerHTML = h; fmTick(); }
+  if (side && S.mode === "pill") {           // r80: the compact side island is as tall as what's in it
+    const el = document.querySelector("#L-pill .mini-side");
+    if (el) { el.style.height = "max-content"; const want = Math.max(84, Math.min(300, el.offsetHeight + 14)); el.style.height = "";
+      if (Math.abs(want - (S.miniSideH || 0)) > 4) { S.miniSideH = want; setMode("pill"); } }
+  }}
 function setAccent() {
   const d = S.data; if (!d) return;
   const {cur, nxt} = focus();
@@ -2916,7 +3004,9 @@ function renderPill() {
   const c = it ? CAT[it.cat] : "var(--ok)";
   let h = "";
   const LM0 = !side && lyrShown() && S.settings && S.settings.values.lyrics === "pill";
-  if (!side && !LM0 && !(S.settings && S.settings.values.pillstyle === "classic")) {
+  const FM = !side && !LM0 ? fmNow() : null;
+  if (FM) h = pillFocus(FM, m);
+  else if (!side && !LM0 && !(S.settings && S.settings.values.pillstyle === "classic")) {
     if (S.lmWas) { S.lmWas = false; setTimeout(() => S.mode === "pill" && setMode("pill"), 0); }
     h = pillClean(d, cur, it, m, c);
   } else if (!side) {
@@ -2950,36 +3040,100 @@ function renderPill() {
     h += `</div>`;
     if (cur) h += `<div class="prog-line" style="--c:${c}"><b style="width:${(cur.frac*100).toFixed(1)}%"></b></div>`;
   } else {
-    h += `<div class="pill-side" style="height:100%;--c:${c}">`;
-    if (d && d.late) h += `<span style="position:absolute;top:9px;${S.dock==="left"?"right":"left"}:9px;width:7px;height:7px;border-radius:50%;background:var(--bad);box-shadow:0 0 8px var(--bad)" title="${d.late} late"></span>`;
-    if (S.ai) h += `<span style="position:absolute;top:9px;${S.dock==="left"?"left":"right"}:9px;width:7px;height:7px;border-radius:50%;background:#d97757;box-shadow:0 0 8px #d97757" title="AI"></span>`;
-    h += `<span class="clock">${clockHTML("clk", true)}</span><div class="hr"></div>`;
-    if (it) {
-      h += ring(40, cur ? cur.frac : 0, c, 3, `<span style="font-size:15px;color:${c};display:grid">${gly(it.cat, 18)}</span>`);
-      h += `<span class="cd" style="color:${cur?c:"var(--fg)"}">${roll("cds", fmt(cur ? cur.left : it.until).replace(" ",""))}</span>`;
-      h += `<span class="lbl">${cur ? "left" : T(it.time||"")}</span>`;
-    } else if (!teryOn()) h += ring(40, 1, "var(--ok)", 3, `<span style="color:var(--ok)">✓</span>`) + `<span class="lbl">clear</span>`;
-    h += `<div class="hr"></div>`;
-    if (mediaOn()) h += `<div class="col ${m.playing?"playing":""}" style="align-items:center;gap:6px;--glowc:${S.glowc||"#1ed760"}"><div class="art" style="width:34px;height:34px;${m.art?"background-image:var(--art)":""}"></div><div class="eq"><i></i><i></i><i></i><i></i></div></div><div class="hr"></div>`;
-    if (d && d.water.goal) h += `<span class="ico" style="flex-direction:column;gap:2px;color:#22d3ee">${I.drop("#22d3ee", 14, d.water.ml / d.water.goal)}${lit(d.water.ml)}</span>`;
-    h += `</div>`;
-    if (d && d.water.goal) h += `<div class="edge-water"><b style="height:${Math.min(100, d.water.ml/d.water.goal*100)}%"></b></div>`;
+    h = pillSide(d, cur, it, m, c);         // r80: the side island, redone
   }
   // only touch the DOM when something changed: rebuilding every second restarted the eq bars
   // and re-decoded the cover image
-  if (S.pillH !== h) { S.pillH = h; $("L-pill").innerHTML = h; }
-  if (!side) pillAutoWidth();
+  if (S.pillH !== h) { S.pillH = h; $("L-pill").innerHTML = h; fmTick(); }
+  if (!side) pillAutoWidth(); else pillAutoHeight();
   renderBub();
   syncLyrics(true);
 }
 
+
+/* r79: focus from the island itself + a mini player in the pill: small flip digits (the dashboard's clock), the album
+   cover beside them when something's playing. Tap the digits = pause / resume. */
+function fmNow() { if (DASH) return null; const f = fcNow(); return f && f.focus && f.kind !== "done" ? f : null; }
+function pillFocus(f, m) {
+  let h = "";
+  if (mediaOn()) h += `<div class="fmp-art ${m.playing ? "playing" : ""}" data-a="music" title="${esc(m.title)}${m.artist ? " · " + esc(m.artist) : ""}" style="--glowc:${S.glowc || "#1ed760"}"><div class="art" style="${m.art ? "background-image:var(--art)" : ""}"></div></div>`;
+  h += `<div class="flip fmp-clk ${f.paused ? "paused" : ""}" data-fm data-a="fm_pause" title="${f.paused ? "Resume" : "Pause"}"></div>`;
+  h += `<div class="fmp-meta" data-a="fm_pause"><span class="fmp-k">${f.paused ? "Paused" : esc(f.kick)}${f.sub ? ` · <b>${esc(f.sub)}</b>` : ""}</span><i class="fmp-bar"><b data-fmb></b></i></div>`;
+  const L = h; h = "";
+  const ex = extras(false, true);
+  if (ex) h += `<div class="pc-x">${ex}</div>`;
+  if (S.ai) h += `<span class="chip" title="AI" style="background:${bg("#d97757",18)};color:#d97757">✳ ${S.ai}</span>`;
+  h += `<span class="clock">${clockHTML("clk", true)}</span>`;
+  return `<div class="pill-top pc fmp ${camOn() ? "cg" : ""}" style="height:100%;--fc:${f.col}">${camWrap(L, h)}</div>`;
+}
+function focusChip() {
+  const f = fmNow();
+  if (f) return `<div class="bigset fchip on" style="--fc:${f.col}" data-a="fm_pause" title="${f.paused ? "Resume" : "Pause"} focus">${hico(f.paused ? "fplay" : "fpause", 13)}<b data-fmt></b><i data-a="fm_stop" title="Stop focus">✕</i></div>`;
+  if (S.fmPick) return `<div class="fpick">${hico("target", 14)}${[15, 25, 50, 90].map(x => `<span data-a="fm_go" data-v="${x}" class="${x === fmLast() ? "last" : ""}" title="Focus ${x} min, then a break (Pomodoro)${x === fmLast() ? " · your last one" : ""}">${x}</span>`).join("")}<i data-a="fm_pick" title="Close">✕</i></div>`;
+  return `<div class="bigset fchip" data-a="fm_pick" title="Start a focus session: focus, then a break, again (Pomodoro)">${hico("target", 15)}<b>Focus</b></div>`;
+}
+function fmLast() { if (S.fmLast === undefined) { try { S.fmLast = +localStorage.getItem("isl_fmlast") || 0; } catch (e) { S.fmLast = 0; } } return S.fmLast; }   // nightly 11 Dec
+function fmTick() {
+  if (DASH || document.hidden) return;
+  const els = document.querySelectorAll("#L-pill [data-fm], [data-fmt], #L-pill [data-fmb], #L-pill [data-fmm], #L-pill [data-fms]");
+  if (!els.length) return;
+  const f = fmNow(); if (!f) return;
+  const str = fcClock(f.left), sec = Math.max(0, Math.round(f.left)), mm = fcPad(Math.floor(sec / 60)), ss = fcPad(sec % 60);
+  els.forEach(el => {
+    if (el.hasAttribute("data-fmm") || el.hasAttribute("data-fms")) { const v = el.hasAttribute("data-fmm") ? mm : ss; if (el.classList.contains("flip")) flipSet(el, v); else if (el.textContent !== v) el.textContent = v; }
+    else if (el.hasAttribute("data-fm")) flipSet(el, str);
+    else if (el.hasAttribute("data-fmb")) el.style.width = (Math.min(1, Math.max(0, f.frac)) * 100).toFixed(2) + "%";
+    else if (el.textContent !== str) el.textContent = str;
+  });
+}
+setInterval(fmTick, 1000);
+
+/* r80: the side island, redone. It hugs its content (no empty tail), the clock on top with am/pm under it, a focus
+   session as a stacked flip clock (minutes over seconds, tap = pause), the plan item as a small ring, the cover big
+   with its glow, and the small stuff (render %, water) as chips at the bottom. */
+function pillSide(d, cur, it, m, c) {
+  const f = fmNow(), L = S.dock === "left";
+  let h = `<div class="sv" style="--c:${c}">`;
+  if (d && d.late) h += `<i class="sv-dot" style="--dc:var(--bad);${L ? "right" : "left"}:11px" title="${d.late} late"></i>`;
+  if (S.ai) h += `<i class="sv-dot" style="--dc:#d97757;${L ? "left" : "right"}:11px" title="AI"></i>`;
+  h += `<div class="sv-clk">${clockHTML("clks", false)}<i>${new Date().getHours() >= 12 ? "pm" : "am"}</i></div>`;
+  if (f) {
+    h += `<div class="sv-fm ${f.paused ? "paused" : ""}" data-a="fm_pause" title="${f.paused ? "Resume" : "Pause"}${f.sub ? " · " + esc(f.sub) : ""}" style="--fc:${f.col}">
+      <span class="sv-k">${f.paused ? "Paused" : f.brk ? "Break" : "Focus"}</span><div class="flip" data-fmm></div><div class="flip" data-fms></div><i class="sv-bar"><b data-fmb></b></i></div>`;
+  } else if (it) {
+    const pm = cur ? pomoNow() : null, col = pm ? pm.col : c;
+    h += `<div class="sv-it" title="${esc(it.title || "")}">${ring(38, pm ? pm.frac : cur ? cur.frac : 0, col, 3, `<span style="color:${col};display:grid">${gly(it.cat, 16)}</span>`)}
+      <b style="color:${cur ? col : "var(--fg)"}">${roll("cds", fmt(cur ? cur.left : it.until).replace(" ", ""))}</b><span>${cur ? "left" : T(it.time || "")}</span></div>`;
+  }
+  if (mediaOn()) h += `<div class="sv-m ${m.playing ? "playing" : ""}" data-a="music" title="${esc(m.title)}${m.artist ? " · " + esc(m.artist) : ""}" style="--glowc:${S.glowc || "#1ed760"}">
+      <div class="art" style="${m.art ? "background-image:var(--art)" : ""}"></div>${m.playing ? `<div class="eq"><i></i><i></i><i></i><i></i></div>` : `<span class="sv-pz">${hico("fpause", 10)}</span>`}</div>`;
+  if (d && d.water.goal) h += `<span class="sv-w" title="Water ${(d.water.ml / 1000).toFixed(1)} / ${(d.water.goal / 1000).toFixed(1)} L">${I.drop("#22d3ee", 13, d.water.ml / d.water.goal)}<b>${lit(d.water.ml)}</b></span>`;
+  h += `</div>`;
+  if (d && d.water.goal) h += `<div class="edge-water"><b style="height:${Math.min(100, d.water.ml / d.water.goal * 100)}%"></b></div>`;
+  return h;
+}
+function pillAutoHeight() {          // r80: the side pill is as tall as what's in it
+  if (S.dock === "top" || S.compact || S.mode !== "pill") return;
+  const el = document.querySelector("#L-pill .sv"); if (!el) return;
+  el.style.height = "max-content"; const hgt = el.offsetHeight; el.style.height = "";
+  const want = Math.max(86, Math.min(440, hgt + 2)), cur = S.sideNat || 0;
+  if (Math.abs(want - cur) > 4) { S.sideNat = want; setMode("pill"); }
+}
+
+/* Mac (r81): on a notched MacBook nothing can show behind the camera. The closed island splits into a left and a right
+   wing with a black gap exactly as wide as the camera housing between them (like Boring Notch's live activities),
+   and stays symmetric so the gap sits right over the camera. S.cam = {w, h} comes from Python (island_mac.notch). */
+function camOn() { return !!(S.cam && S.cam.w > 0 && S.dock === "top" && !DASH && !DECK); }
+function camWrap(L, R) {
+  return camOn() ? `<div class="wing wl">${L}</div><i class="camgap" style="width:${S.cam.w + 14}px"></i><div class="wing wr">${R}</div>` : L + R;
+}
 
 /* the clean pill: the next thing + its time together on the left, the song, streak + water, the clock. Late = a badge on the ring */
 function pillClean(d, cur, it, m, c) {
   const pm = cur ? pomoNow() : null, col = pm ? pm.col : c, late = d && d.late ? d.late : 0;
   const lead = it ? ring(32, pm ? pm.frac : cur ? cur.frac : 0, col, 2.6, `<span style="font-size:12px;color:${col};display:grid">${pm && pm.phase === "break" ? "☕" : gly(it.cat, 14)}</span>`)
                   : teryOn() ? `<span style="display:grid;color:var(--mut)">${hico(mediaOn() ? "music" : "cal", 17)}</span>` : ring(32, 1, "var(--ok)", 2.6, `<span style="color:var(--ok)">✓</span>`);
-  let h = `<div class="pill-top pc" style="height:100%;--c:${c}"><span class="pc-lead" title="${late ? late + " late today" : ""}">${lead}${late ? `<i class="pc-late">${late}</i>` : ""}</span>`;
+  let h = `<span class="pc-lead" title="${late ? late + " late today" : ""}">${lead}${late ? `<i class="pc-late">${late}</i>` : ""}</span>`;
   if (it) {
     const leave = !cur && it.cat === "T" && /uni/i.test(it.title || "") && it.until <= 30;
     const sub = pm ? (S.pomo.guard ? "close " + esc(S.pomo.guard) : (pm.paused ? "paused" : pm.phase) + " · " + roll("cd", fmt(pm.left)) + (pm.phase === "break" ? "" : " left"))
@@ -2991,6 +3145,7 @@ function pillClean(d, cur, it, m, c) {
   if (mediaOn()) h += `<div class="mini-media pc-m ${m.playing ? "playing" : ""}" data-a="music" style="cursor:pointer;--glowc:${S.glowc || "#1ed760"}">
       <div class="art" style="width:26px;height:26px;border-radius:7px;${m.art ? "background-image:var(--art)" : ""}"><div class="eq"><i></i><i></i><i></i><i></i></div></div>
       <span class="ell lyr-p">${esc(m.title)}</span></div>`;
+  const LEFT = h; h = "";
   const ex = extras(false, true);
   if (ex) h += `<div class="pc-x">${ex}</div>`;
   if (S.ai) h += `<span class="chip" title="AI" style="background:${bg("#d97757",18)};color:#d97757">✳ ${S.ai}</span>`;
@@ -3000,7 +3155,8 @@ function pillClean(d, cur, it, m, c) {
     h += `</div>`;
   }
   if (S.buddy === "eyes" ? !mediaOn() : S.buddy && S.buddy !== "off") h += S.buddy === "eyes" ? `<span class="eyes"><i></i><i></i></span>` : buddySVG(S.buddy);
-  h += `<span class="clock">${clockHTML("clk", true)}</span></div>`;
+  h += `<span class="clock">${clockHTML("clk", true)}</span>`;
+  h = `<div class="pill-top pc ${camOn() ? "cg" : ""}" style="height:100%;--c:${c}">${camWrap(LEFT, h)}</div>`;
   if (cur) h += `<div class="prog-line" style="--c:${c}"><b style="width:${(cur.frac * 100).toFixed(1)}%"></b></div>`;
   return h;
 }
@@ -3466,11 +3622,13 @@ function renderPeek() {
   if (t === "clip" && Date.now() - (S.clipAt || 0) > 1500) { S.clipAt = Date.now(); send("dtab", "clip"); }      // fresh list each time
   if (S.bellSeen === undefined) { try { S.bellSeen = +localStorage.getItem("isl_bell") || Date.now(); } catch (e) { S.bellSeen = Date.now(); } }
   const unseen = (S.history || []).filter(x => x.at > S.bellSeen && !x.quiet).length;
-  const tabs = dwTabs().map(k => `<span class="dw-t ${k === t ? "on" : ""}" data-a="dtab" data-v="${k}" title="${DW_NAME[k]}">${dwIco(k)}${side ? "" : `<em class="dwl">${DW_NAME[k]}</em>`}${k === "bell" && unseen && t !== "bell" ? `<i class="nb">${Math.min(9, unseen)}</i>` : ""}</span>`).join("");
+  const cg = camOn() && !side;                         // r81: a Mac notch - tabs split around the camera, icons only
+  const tl = dwTabs().map(k => `<span class="dw-t ${k === t ? "on" : ""}" data-a="dtab" data-v="${k}" title="${DW_NAME[k]}">${dwIco(k)}${side || cg ? "" : `<em class="dwl">${DW_NAME[k]}</em>`}${k === "bell" && unseen && t !== "bell" ? `<i class="nb">${Math.min(9, unseen)}</i>` : ""}</span>`);
+  const tabs = tl.join("");
   const art = mediaOn() && m.art && t === "lyr";
   const bgS = art ? (pbOK(m.art) ? "background-image:var(--artb)" : "background-image:var(--art)") : "";
   const h = `<div class="dw-bg ${art ? "on" : ""}${art && pbOK(m.art) ? " pb" : ""}" style="${bgS}"></div>
-    <div class="dw-h">${tabs}<div class="dw-r"><span class="dw-ic" data-a="dw_set" title="Settings">${dwIco("gear", 15)}</span><span class="dw-ic" data-a="dw_panel" data-v="" title="Open the full island">${dwIco("expand", 14)}</span></div></div>
+    <div class="dw-h ${cg ? "cg" : ""}">${cg ? `<div class="dw-g">${tl.slice(0, Math.ceil(tl.length / 2)).join("")}</div><i class="dw-cam" style="width:${S.cam.w + 12}px"></i><div class="dw-g dw-g2">${tl.slice(Math.ceil(tl.length / 2)).join("")}` : tabs}<div class="dw-r"><span class="dw-ic" data-a="dw_set" title="Settings">${dwIco("gear", 15)}</span><span class="dw-ic" data-a="dw_panel" data-v="" title="Open the full island">${dwIco("expand", 14)}</span></div>${cg ? "</div>" : ""}</div>
     <div class="dw-b" data-keep="${t}"><div class="dw-p"></div></div>`;
   const box = $("L-peek");
   let root = box.firstElementChild;
@@ -3681,12 +3839,13 @@ function renderPanel(force) {
       ${S.wx ? `<span class="mut" style="font-size:12px;margin-right:6px">${S.wx.icon} ${Math.round(S.wx.t)}° ${esc(S.wx.city||"")}</span>` : ""}
       <div class="nav"><span data-a="day" data-v="-1" title="Day before">‹</span>${day.offset || devOn() ? `<span data-a="day" data-v="0" style="font-size:9px" title="Back to today">●</span>` : ""}<span data-a="day" data-v="1" title="Next day">›</span>${simple || !devOn() ? "" : `<span data-a="compact" title="${S.compact ? "Full island" : "Compact island"}" style="font-size:11px">${S.compact ? "⤢" : "⤡"}</span>`}<span data-a="close" title="Close">⌃</span></div></div>
     <div class="row" style="gap:12px">${d.big ? `<div class="big" data-a="big_set" title="big &lt;what&gt; &lt;date&gt; to change it">${roll("exam", d.big.days)}</div><div class="col" data-a="big_set" style="cursor:pointer;min-width:0"><span class="t ell" style="font-size:13.5px">days to ${esc(d.big.title)}</span><span class="mut" style="font-size:11.5px">${esc(d.big.label)}</span></div>`
-      : `<div class="bigset" data-a="big_set" title="Count down to an exam, a trip, a launch…">${hico("cal", 15)}<b>Countdown</b><i>+</i></div>`}<div class="sp"></div>
+      : `<div class="bigset" data-a="big_set" title="Count down to an exam, a trip, a launch…">${hico("cal", 15)}<b>Countdown</b><i>+</i></div>`}${focusChip()}<div class="sp"></div>
       ${simple && !d.gym ? "" : `<div class="col" style="align-items:center;gap:1px"><span class="ico" style="color:#ff7a4d">${I.dumb()}${d.gym}</span><span class="dim" style="font-size:10px">gym</span></div>`}
       <span title="${day.pct}% of ${day.offset ? "that day" : "today"} done" style="display:inline-flex">${ring(50, day.pct/100, day.pct>=100?"#4ade80":"#a78bfa", 4.5, `<span style="font-size:12px">${day.pct}%</span>`)}</span></div>
     <div class="tabs" id="tabs"><div class="slider" id="slider"></div>${tabsNow().map(([t,l])=>`<div data-a="tab" data-v="${t}" class="${t===S.tab?"on":""} ${t==="Settings"||t==="Alerts"?"gear":""}" title="${t === "Alerts" ? "Notification history" : t}">${l}${t === "Study" && S.cards && S.cards.n ? `<i class="tbadge">${S.cards.n}</i>` : ""}</div>`).join("")}</div>`;
   if (teryOn()) h = teryHead() + h.slice(h.indexOf('<div class="tabs" id="tabs">'));
   setSection("ph", h);
+  fmTick();
   moveSlider();
   for (const [t] of TABS) $("p-"+t).classList.toggle("on", t === S.tab);
   if (S.panelFresh || S.tab !== S.lastPaneTab) {
@@ -4653,6 +4812,15 @@ function pillAutoWidth() {       // the top pill hugs its content (no empty midd
   // r67b: a running timer pops out as its own bubble right of the pill (9 + 46 px): the pill leaves it room inside the
   // island's 780 px window, else the bubble got cut off at the window's edge
   const MAXW = bubTimer() ? 660 : 740;
+  if (camOn() && el.classList.contains("cg")) {            // r81: both wings as wide as the wider one, gap on the camera
+    el.style.width = "max-content";
+    const wl = el.querySelector(".wl"), wr = el.querySelector(".wr"), g = el.querySelector(".camgap");
+    const side = Math.max(wl ? wl.scrollWidth : 0, wr ? wr.scrollWidth : 0);
+    el.style.width = "";
+    const want = Math.min(Math.max(MAXW, S.cam.w + 300), 2 * side + (g ? g.offsetWidth : S.cam.w) + 48), cur = S.pillNat || 0;
+    if (Math.abs(want - cur) > 6) { S.pillNat = want; setMode("pill"); }
+    return;
+  }
   el.style.width = "max-content"; let w = el.offsetWidth;
   if (w + 10 > MAXW) { el.classList.add("tight"); w = el.offsetWidth; }
   el.style.width = "";
@@ -5455,6 +5623,12 @@ window.island = {
     if (S.mode === "peek" && dwTab() === "ctl" && !S.vdrag) { renderPeek(); if (n0 !== n1) setMode("peek"); }
     if (S.mode === "panel" && S.tab === "System" && !S.vdrag) renderPanel(false);
   },
+  cam(x) {                                               // r81: a Mac notch (w, h in px) or null
+    S.cam = x && x.w > 0 ? x : null;
+    document.body.classList.toggle("camgap", !!S.cam);
+    S.pillH = null; S.pillNat = 0;
+    if (S.mode === "pill") { renderPill(); setMode("pill"); }
+  },
   ai(x) {
     const n = typeof x === "object" && x ? x.n : (x || 0), ask = !!(x && x.ask);
     const changed = (!!n) !== (!!S.ai);
@@ -5980,6 +6154,10 @@ isl.addEventListener("click", e => {
   const a = e.target.closest("[data-a]"); if (!a) return;
   e.stopPropagation();
   const name = a.dataset.a, v = a.dataset.v;
+  if (name === "fm_pick") { S.fmPick = !S.fmPick; renderPanel(false); return; }               // r79: focus from the island
+  if (name === "fm_go") { S.fmPick = false; S.fmLast = +v || 0; try { localStorage.setItem("isl_fmlast", String(S.fmLast)); } catch (e) {} send("cmd", `focus ${v}`); renderPanel(false); setTimeout(() => { if (S.mode === "panel") setMode("pill"); }, 450); return; }
+  if (name === "fm_pause") { send("cmd", "focus toggle"); return; }
+  if (name === "fm_stop") { send("cmd", "focus stop"); return; }
   if (name === "tab") { S.tab = v; send("tab", v); updateSoundWatch(); renderPanel(false); $("pb").scrollTop = 0; return; }
   if (name === "close") { setMode("pill"); renderPill(); return; }
   if (name === "dtab") { if (v !== dwTab()) dwGo(v); return; }

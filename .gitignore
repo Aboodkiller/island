@@ -36,3 +36,6 @@ update.json
 qtfix/
 # installer build output (installer/build.ps1)
 /build/
+
+# built by mac/build_adapter.sh
+mac/vendor/

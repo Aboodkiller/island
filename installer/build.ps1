@@ -48,7 +48,7 @@ Write-Host "== Island files"
 $files = git -C $root ls-files
 if ($LASTEXITCODE) { throw "git ls-files failed" }
 foreach ($f in $files) {
-    if ($f -like "installer/*" -or $f -like ".github/*") { continue }
+    if ($f -like "installer/*" -or $f -like ".github/*" -or $f -like "mac/*" -or $f -eq "island_mac.py" -or $f -eq "requirements-mac.txt") { continue }
     $dst = Join-Path "$work\app" $f
     New-Item -ItemType Directory -Force (Split-Path -Parent $dst) | Out-Null
     Copy-Item (Join-Path $root $f) $dst

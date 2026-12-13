@@ -1,0 +1,537 @@
+"""Island on a Mac: what the Windows parts of the island do, done the Mac way. Only imported on macOS.
+
+- the notch panel: the island's window above the menu bar, on every Space and over fullscreen apps, never taking
+  the focus (like Boring Notch: NSPanel at the main-menu level + 3)
+- the notch itself: how wide and tall the camera housing is, so the island leaves it a gap
+- now playing from any player (Spotify, Music, browsers...) via mediaremote-adapter, which macOS 15.4+ requires
+- play / pause / next / previous / seek through MediaRemote (sending commands needs no entitlement)
+- the app in front, idle time, a fullscreen app on a screen, battery, volume, apps in /Applications + their icons
+
+Everything degrades quietly: a missing piece means that feature is off, never a crash.
+"""
+import base64
+import ctypes
+import ctypes.util
+import json
+import os
+import plistlib
+import subprocess
+import sys
+import threading
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+MAC = sys.platform == "darwin"
+
+AppKit = Quartz = objc = None
+if MAC:
+    try:
+        import objc                                          # noqa: F811
+        import AppKit                                        # noqa: F811
+        import Quartz                                        # noqa: F811
+    except Exception as e:                                   # pyobjc missing: the island still runs, plainer
+        print("mac: pyobjc unavailable:", e)
+
+
+# ============================================================== the notch panel
+LEVEL = 24 + 3          # NSMainMenuWindowLevel + 3, as Boring Notch
+CB_ALL_SPACES, CB_STATIONARY, CB_IGNORES_CYCLE, CB_FS_AUX = 1 << 0, 1 << 4, 1 << 6, 1 << 8
+
+
+def nswindow(widget):
+    """The NSWindow behind a Qt top-level widget (winId() is its NSView on macOS)."""
+    if objc is None:
+        return None
+    try:
+        view = objc.objc_object(c_void_p=int(widget.winId()))
+        return view.window()
+    except Exception as e:
+        print("mac: no NSWindow:", e)
+        return None
+
+
+def make_panel(widget, level=LEVEL, all_spaces=True):
+    """Turn a Qt window into a notch panel: above the menu bar, on every Space and over fullscreen apps,
+    no shadow, never steals the focus. Safe to call again (Qt can rebuild the native window)."""
+    w = nswindow(widget)
+    if w is None:
+        return False
+    try:
+        w.setLevel_(level)
+        cb = CB_STATIONARY | CB_IGNORES_CYCLE | CB_FS_AUX | (CB_ALL_SPACES if all_spaces else 0)
+        w.setCollectionBehavior_(cb)
+        w.setHasShadow_(False)
+        w.setHidesOnDeactivate_(False)
+        w.setOpaque_(False)
+        w.setBackgroundColor_(AppKit.NSColor.clearColor())
+        if hasattr(w, "setBecomesKeyOnlyIfNeeded_"):
+            w.setBecomesKeyOnlyIfNeeded_(True)
+        if hasattr(w, "setAnimationBehavior_"):
+            w.setAnimationBehavior_(2)                       # NSWindowAnimationBehaviorNone: no zoom-in on show
+        return True
+    except Exception as e:
+        print("mac: panel setup failed:", e)
+        return False
+
+
+def hide_dock_icon():
+    """Island lives in the notch and the menu bar, not the Dock (like LSUIElement for a script run)."""
+    if AppKit is None:
+        return
+    try:
+        AppKit.NSApplication.sharedApplication().setActivationPolicy_(1)   # NSApplicationActivationPolicyAccessory
+    except Exception as e:
+        print("mac: activation policy:", e)
+
+
+# ============================================================== screens and the notch
+def _ns_for(qscreen):
+    """The NSScreen matching a Qt screen (same size and x; Cocoa's y runs bottom-up)."""
+    if AppKit is None:
+        return None
+    try:
+        g = qscreen.geometry()
+        best = None
+        for s in AppKit.NSScreen.screens():
+            f = s.frame()
+            if int(f.size.width) == g.width() and int(f.size.height) == g.height():
+                if best is None or int(f.origin.x) == g.x():
+                    best = s
+        return best
+    except Exception:
+        return None
+
+
+def notch(qscreen):
+    """{"w", "h", "mb"} in points: the camera housing on a notched MacBook screen (None if there is none), plus the
+    menu bar height. ISLAND_FAKE_NOTCH=WxH pretends there is one (testing on Macs without a notch)."""
+    fake = os.environ.get("ISLAND_FAKE_NOTCH")
+    if fake:
+        try:
+            w, h = (int(v) for v in fake.lower().split("x"))
+            return dict(w=w, h=h, mb=h, fake=True)
+        except ValueError:
+            pass
+    s = _ns_for(qscreen)
+    if s is None:
+        return None
+    try:
+        f, vf = s.frame(), s.visibleFrame()
+        mb = int(round(f.origin.y + f.size.height - (vf.origin.y + vf.size.height)))
+        top = s.safeAreaInsets().top if hasattr(s, "safeAreaInsets") else 0
+        if top and top > 0:
+            left = s.auxiliaryTopLeftArea().size.width
+            right = s.auxiliaryTopRightArea().size.width
+            return dict(w=int(round(f.size.width - left - right)), h=int(round(top)), mb=mb)
+        return dict(w=0, h=0, mb=mb)
+    except Exception as e:
+        print("mac: notch:", e)
+        return None
+
+
+# ============================================================== now playing (mediaremote-adapter)
+def _vendor():
+    for base in (os.path.join(HERE, "mac", "vendor"), os.path.join(HERE, "vendor"),
+                 os.path.join(os.path.dirname(HERE), "Resources", "vendor")):
+        pl = os.path.join(base, "mediaremote-adapter.pl")
+        fw = os.path.join(base, "MediaRemoteAdapter.framework")
+        if os.path.exists(pl) and os.path.isdir(fw):
+            return pl, fw
+    return None, None
+
+
+_MR = None
+
+
+def _mediaremote():
+    """MediaRemote, loaded once: sending commands (play/pause/next/seek) works without an entitlement."""
+    global _MR
+    if _MR is None:
+        try:
+            _MR = ctypes.cdll.LoadLibrary("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote")
+            _MR.MRMediaRemoteSendCommand.argtypes = [ctypes.c_int, ctypes.c_void_p]
+            _MR.MRMediaRemoteSendCommand.restype = ctypes.c_bool
+            _MR.MRMediaRemoteSetElapsedTime.argtypes = [ctypes.c_double]
+        except Exception as e:
+            print("mac: MediaRemote unavailable:", e)
+            _MR = False
+    return _MR or None
+
+
+APP_NAMES = {"com.spotify.client": "Spotify", "com.apple.Music": "Music", "com.apple.TV": "TV",
+             "com.apple.Safari": "Browser", "com.google.Chrome": "Browser", "company.thebrowser.Browser": "Browser",
+             "org.mozilla.firefox": "Browser", "com.microsoft.edgemac": "Browser", "com.brave.Browser": "Browser",
+             "com.apple.podcasts": "Podcasts", "com.tidal.desktop": "TIDAL", "com.amazon.music": "Amazon Music",
+             "com.vivaldi.Vivaldi": "Browser", "com.operasoftware.Opera": "Browser", "com.apple.QuickTimePlayerX": "QuickTime",
+             "org.videolan.vlc": "VLC", "com.colliderli.iina": "IINA"}
+
+
+class MediaWorker(threading.Thread):
+    """The Mac stand-in for the Windows MediaWorker: same interface (emit(dict | None), command, seek, mode_cmd,
+    idle, ok, wake), fed by `perl mediaremote-adapter.pl <framework> stream` (JSON lines, diffs merged here)."""
+
+    def __init__(self, emit):
+        super().__init__(daemon=True)
+        self.emit = emit
+        self.ok = False
+        self.idle = False
+        self.last = None
+        self.state = {}
+        self.at = 0.0                  # when elapsedTime was true (our clock)
+        self.proc = None
+        self.wake = threading.Event()
+        self.lock = threading.Lock()
+
+    def run(self):
+        pl, fw = _vendor()
+        if not pl:
+            print("media: mediaremote-adapter not bundled (mac/vendor) - now playing is off")
+            return
+        self.ok = True
+        threading.Thread(target=self.ticker, daemon=True).start()
+        fails = 0
+        while True:
+            try:
+                self.proc = subprocess.Popen(["/usr/bin/perl", pl, fw, "stream", "--debounce=80"],
+                                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
+                for line in self.proc.stdout:
+                    try:
+                        msg = json.loads(line)
+                    except ValueError:
+                        continue
+                    self.take(msg)
+                    fails = 0
+                err = (self.proc.stderr.read() or "").strip()[:300]
+                print("media: adapter stream ended", err)
+            except Exception as e:
+                print("media: adapter failed:", e)
+            fails += 1
+            time.sleep(min(30, 2 * fails))
+
+    def take(self, msg):
+        p = (msg or {}).get("payload") or {}
+        with self.lock:
+            if not msg.get("diff"):
+                self.state = dict(p)
+            else:
+                for k, v in p.items():
+                    if v is None:
+                        self.state.pop(k, None)
+                    else:
+                        self.state[k] = v
+            if "elapsedTime" in p or "playbackRate" in p or "playing" in p:
+                self.at = time.time()
+                ts = self.state.get("timestamp")
+                if ts and "elapsedTime" in p:      # elapsedTime is true AT timestamp: catch up to now
+                    try:
+                        import datetime as dt
+                        t = dt.datetime.fromisoformat(str(ts).replace("Z", "+00:00")).timestamp()
+                        if 0 <= time.time() - t < 600:
+                            self.at = t
+                    except Exception:
+                        pass
+        self.push()
+
+    def snapshot(self):
+        with self.lock:
+            s = dict(self.state)
+            at = self.at
+        title = s.get("title")
+        if not title:
+            return None
+        playing = bool(s.get("playing"))
+        dur = float(s.get("duration") or 0)
+        pos = float(s.get("elapsedTime") or 0)
+        if playing:
+            pos += (time.time() - at) * float(s.get("playbackRate") or 1.0)
+        if dur:
+            pos = max(0.0, min(pos, dur))
+        art = None
+        if s.get("artworkData"):
+            mime = s.get("artworkMimeType") or "image/jpeg"
+            art = f"data:{mime};base64,{s['artworkData'].strip()}"
+        bid = s.get("parentApplicationBundleIdentifier") or s.get("bundleIdentifier") or ""
+        app = APP_NAMES.get(bid) or (bid.split(".")[-1].capitalize() if bid else "Media")
+        shuf = None if s.get("shuffleMode") is None else s.get("shuffleMode") != 1
+        rep = {1: 0, 2: 1, 3: 2}.get(s.get("repeatMode")) if s.get("repeatMode") is not None else None
+        return dict(title=title, artist=s.get("artist") or "", album=s.get("album") or "", app=app[:18],
+                    playing=playing, pos=round(pos, 1), dur=round(dur, 1), art=art, seek=bool(dur),
+                    shuf=shuf, rep=rep, srcs=None, aumid=bid[:200])
+
+    def push(self):
+        out = self.snapshot()
+        if out != self.last:
+            self.last = out
+            self.emit(out)
+
+    def ticker(self):
+        """The adapter only speaks on changes: move the position along like the Windows poll does."""
+        while True:
+            self.wake.wait(5.0 if self.idle else 1.2)
+            self.wake.clear()
+            try:
+                self.push()
+            except Exception as e:
+                print("media tick:", e)
+
+    # -- controls (same names as the Windows worker)
+    CMD = {"toggle": 2, "play": 0, "pause": 1, "next": 4, "prev": 5}
+
+    def command(self, what):
+        mr = _mediaremote()
+        if mr is not None and what in self.CMD:
+            try:
+                mr.MRMediaRemoteSendCommand(self.CMD[what], None)
+            except Exception as e:
+                print("media command:", e)
+        else:
+            self._adapter("send", str(self.CMD.get(what, 2)))
+        threading.Timer(0.35, self.wake.set).start()
+
+    def seek(self, secs):
+        mr = _mediaremote()
+        if mr is not None:
+            try:
+                mr.MRMediaRemoteSetElapsedTime(float(max(0.0, secs)))
+            except Exception as e:
+                print("media seek:", e)
+        else:
+            self._adapter("seek", str(int(max(0.0, secs) * 1_000_000)))
+        with self.lock:
+            self.state["elapsedTime"] = float(max(0.0, secs))
+            self.at = time.time()
+        threading.Timer(0.3, self.wake.set).start()
+
+    def mode_cmd(self, what):
+        with self.lock:
+            s = dict(self.state)
+        if what == "shuffle":
+            self._adapter("shuffle", "1" if s.get("shuffleMode", 1) != 1 else "3")
+        elif what == "repeat":
+            nxt = {1: 3, 3: 2, 2: 1}.get(s.get("repeatMode") or 1, 1)    # off -> all -> one -> off
+            self._adapter("repeat", str(nxt))
+        threading.Timer(0.4, self.wake.set).start()
+
+    def media_key(self, what):
+        self.command(what)
+
+    def _adapter(self, *args):
+        pl, fw = _vendor()
+        if not pl:
+            return
+        try:
+            subprocess.Popen(["/usr/bin/perl", pl, fw, *args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception as e:
+            print("media adapter", args, e)
+
+
+# ============================================================== apps, input, fullscreen, power
+def frontmost():
+    """(name, bundle id, pid) of the app in front, or ("", "", 0)."""
+    if AppKit is None:
+        return "", "", 0
+    try:
+        a = AppKit.NSWorkspace.sharedWorkspace().frontmostApplication()
+        return str(a.localizedName() or ""), str(a.bundleIdentifier() or ""), int(a.processIdentifier())
+    except Exception:
+        return "", "", 0
+
+
+def frontmost_exe():
+    """The Windows code compares lower-case exe names ("spotify.exe"): the Mac app name in that shape."""
+    n = frontmost()[0]
+    return (n.lower().replace(" ", "") + ".exe") if n else ""
+
+
+def activate(name):
+    """Bring a running app to the front by name ("spotify.exe" or "Spotify"). True if it was running."""
+    if AppKit is None:
+        return False
+    want = name.lower().replace(".exe", "").replace(" ", "")
+    try:
+        for a in AppKit.NSWorkspace.sharedWorkspace().runningApplications():
+            n = str(a.localizedName() or "").lower().replace(" ", "")
+            if n == want:
+                a.activateWithOptions_(1 << 1)               # NSApplicationActivateIgnoringOtherApps
+                return True
+    except Exception as e:
+        print("mac: activate:", e)
+    return False
+
+
+def idle_seconds():
+    """Seconds since the last key / click / mouse move (no permission needed)."""
+    if Quartz is None:
+        return 0.0
+    try:
+        return float(Quartz.CGEventSourceSecondsSinceLastEventType(Quartz.kCGEventSourceStateCombinedSessionState,
+                                                                  Quartz.kCGAnyInputEventType))
+    except Exception:
+        return 0.0
+
+
+def fullscreen_on(qscreen, own_pids=()):
+    """True while a fullscreen app covers that screen (a normal window exactly the screen's size, not ours)."""
+    if Quartz is None:
+        return False
+    try:
+        g = qscreen.geometry()
+        wins = Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements,
+                                                 Quartz.kCGNullWindowID) or []
+        me = {os.getpid(), *own_pids}
+        for w in wins:
+            if w.get("kCGWindowLayer", 1) != 0 or w.get("kCGWindowOwnerPID") in me:
+                continue
+            b = w.get("kCGWindowBounds") or {}
+            if (int(b.get("X", -1)) == g.x() and int(b.get("Y", -1)) == g.y()
+                    and int(b.get("Width", 0)) == g.width() and int(b.get("Height", 0)) == g.height()):
+                if str(w.get("kCGWindowOwnerName") or "") not in ("Finder", "Dock", "Window Server"):
+                    return True
+    except Exception as e:
+        print("mac: fullscreen check:", e)
+    return False
+
+
+def battery():
+    """{"pct", "plugged", "secs"} or None (a desktop Mac)."""
+    try:
+        import psutil
+        b = psutil.sensors_battery()
+        if b is None:
+            return None
+        return dict(pct=round(b.percent), plugged=bool(b.power_plugged),
+                    secs=None if b.secsleft in (psutil.POWER_TIME_UNLIMITED, psutil.POWER_TIME_UNKNOWN) else int(b.secsleft))
+    except Exception:
+        return None
+
+
+def osa(script, timeout=4):
+    try:
+        r = subprocess.run(["/usr/bin/osascript", "-e", script], capture_output=True, text=True, timeout=timeout)
+        return r.stdout.strip()
+    except Exception:
+        return ""
+
+
+def volume():
+    """Output volume 0-100 and muted, via AppleScript (fast enough for an occasional read)."""
+    out = osa("set v to get volume settings\nreturn (output volume of v as text) & \",\" & (output muted of v as text)")
+    try:
+        v, m = out.split(",")
+        return int(v), m.strip() == "true"
+    except ValueError:
+        return None, None
+
+
+def set_volume(pct):
+    osa(f"set volume output volume {int(max(0, min(100, pct)))}")
+
+
+def open_path(p):
+    """Open a file, folder, app or link the Mac way."""
+    try:
+        subprocess.Popen(["/usr/bin/open", str(p)])
+        return True
+    except Exception as e:
+        print("mac: open:", e)
+        return False
+
+
+def reveal(p):
+    try:
+        subprocess.Popen(["/usr/bin/open", "-R", str(p)])
+    except Exception as e:
+        print("mac: reveal:", e)
+
+
+def chime(kind="info"):
+    snd = {"water": "Tink", "nag": "Basso", "ai": "Glass", "done": "Hero", "timer": "Glass"}.get(kind, "Pop")
+    path = f"/System/Library/Sounds/{snd}.aiff"
+    if os.path.exists(path):
+        try:
+            subprocess.Popen(["/usr/bin/afplay", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+
+
+# ---- apps for the launcher ("+" picker): /Applications and friends, icons as PNG files
+APP_DIRS = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities",
+            os.path.expanduser("~/Applications")]
+
+
+def list_apps():
+    """[{"name", "path", "appid"}] of the installed apps, sorted by name."""
+    seen, out = set(), []
+    for d in APP_DIRS:
+        try:
+            names = os.listdir(d)
+        except OSError:
+            continue
+        for n in names:
+            if not n.endswith(".app"):
+                continue
+            name = n[:-4]
+            if name.lower() in seen:
+                continue
+            seen.add(name.lower())
+            p = os.path.join(d, n)
+            out.append(dict(name=name, path=p, appid="mac:" + p))
+    return sorted(out, key=lambda a: a["name"].lower())
+
+
+def app_icon_png(path, cache_dir, size=64):
+    """The app's icon as a PNG file (cached), or None."""
+    if AppKit is None:
+        return None
+    try:
+        os.makedirs(cache_dir, exist_ok=True)
+        key = "".join(ch if ch.isalnum() else "_" for ch in os.path.basename(path))[:80]
+        out = os.path.join(cache_dir, f"{key}-{size}.png")
+        if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(path):
+            return out
+        img = AppKit.NSWorkspace.sharedWorkspace().iconForFile_(path)
+        img.setSize_(AppKit.NSMakeSize(size, size))
+        rep = AppKit.NSBitmapImageRep.alloc().initWithData_(img.TIFFRepresentation())
+        data = rep.representationUsingType_properties_(AppKit.NSBitmapImageFileTypePNG, None)
+        data.writeToFile_atomically_(out, True)
+        return out
+    except Exception as e:
+        print("mac: icon:", e)
+        return None
+
+
+def open_app(path_or_name):
+    if os.path.exists(path_or_name):
+        return open_path(path_or_name)
+    try:
+        subprocess.Popen(["/usr/bin/open", "-a", path_or_name])
+        return True
+    except Exception:
+        return False
+
+
+# ============================================================== start at login (a LaunchAgent)
+AGENT = os.path.expanduser("~/Library/LaunchAgents/com.island.notch.plist")
+
+
+def install_login(app_path):
+    os.makedirs(os.path.dirname(AGENT), exist_ok=True)
+    with open(AGENT, "wb") as f:
+        plistlib.dump(dict(Label="com.island.notch", ProgramArguments=["/usr/bin/open", "-g", app_path],
+                           RunAtLoad=True), f)
+    return AGENT
+
+
+def remove_login():
+    try:
+        os.remove(AGENT)
+    except OSError:
+        pass
+
+
+def data_url(path):
+    try:
+        with open(path, "rb") as f:
+            return "data:image/png;base64," + base64.b64encode(f.read()).decode()
+    except OSError:
+        return None

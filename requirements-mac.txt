@@ -1,0 +1,6 @@
+# Island for Mac - macOS 14+ (Apple silicon or Intel), Python 3.11+ (tested on 3.13)
+PySide6
+psutil
+pyobjc-core
+pyobjc-framework-Cocoa
+pyobjc-framework-Quartz

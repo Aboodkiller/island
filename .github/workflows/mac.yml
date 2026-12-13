@@ -1,0 +1,52 @@
+name: mac
+# Runs Island on a real Mac (pretending it has a MacBook notch) and saves screenshots + a report to the draft
+# release "mac-logs".
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mac/**"
+      - ".github/workflows/mac.yml"
+      - "requirements-mac.txt"
+      - "island*.py"
+      - "ui.html"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mac
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Python packages
+        run: python -m pip install -r requirements-mac.txt
+
+      - name: Now-playing adapter
+        run: bash mac/build_adapter.sh
+
+      - name: Run Island and take screenshots
+        env:
+          ISLAND_FAKE_NOTCH: "185x32"
+        run: python mac/ci_shots.py out
+
+      - name: Publish (draft release mac-logs)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete mac-logs --yes --cleanup-tag 2>/dev/null || true
+          gh release delete mac-logs --yes 2>/dev/null || true
+          ls out
+          gh release create mac-logs out/* --draft --target "${{ github.sha }}" --title "Mac test logs" --notes "Screenshots and a report from the last Mac run (${{ job.status }})."
