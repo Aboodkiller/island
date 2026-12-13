@@ -176,21 +176,24 @@ def adapter_now(tag):
     subprocess.run(["/usr/sbin/screencapture", "-x", os.path.join(OUT, f"full-{tag}.png")], timeout=20)
 
 
-def real_player(app="QuickTime Player"):
-    """A real player for the now-playing test, playing a spoken clip (made with `say`)."""
-    def f():
-        clip = os.path.join(OUT, "island-test.aiff")
-        try:
-            if not os.path.exists(clip):
-                subprocess.run(["/usr/bin/say", "-o", clip, "This is the island now playing test. " * 8], timeout=60)
-            subprocess.run(["/usr/bin/open", "-g", "-a", app, clip], timeout=20)
-            __import__("time").sleep(3)
-            if app == "QuickTime Player":
-                M.osa('tell application "QuickTime Player" to play document 1')
-                print("player:", M.osa('tell application "QuickTime Player" to get playing of document 1'), flush=True)
-        except Exception as e:
-            print("player:", e)
-    return f
+PLAYER = []
+
+
+def real_player():
+    """A real now-playing app (mac/ci_player.py: AVPlayer + MPNowPlayingInfoCenter, like Spotify) playing a clip."""
+    clip = os.path.join(OUT, "island-test.aiff")
+    try:
+        subprocess.run(["/usr/bin/say", "-o", clip, "This is the island now playing test. " * 8], timeout=60)
+        log = open(os.path.join(OUT, "player.log"), "w")
+        PLAYER.append(subprocess.Popen([sys.executable, os.path.join(ROOT, "mac", "ci_player.py"), clip, "90"],
+                                       stdout=log, stderr=log))
+    except Exception as e:
+        print("player:", e)
+
+
+def stop_player():
+    for p in PLAYER:
+        p.terminate()
 
 
 def report():
@@ -283,12 +286,12 @@ seq = [            # (ms after the previous step, step)
                                          actions=["Done"], timeout=20, more=0))), (1500, shot("toast")),
     (300, js("setMode('pill')")), (1500, lambda: M.set_volume(30)), (900, shot("vol-hud", wait=False)),
     (1500, lambda: REPORT.__setitem__("volume_after", M.output_volume())),
-    (300, real_player()), (4000, lambda: adapter_now("quicktime")), (500, shot("now-playing")),
-    (300, lambda: host.media.command("pause")), (2500, lambda: adapter_now("paused")), (300, shot("paused")),
-    (300, lambda: host.media.command("play")), (2500, shot("resumed")),
-    (300, lambda: M.osa('tell application "QuickTime Player" to quit')),
-    (500, real_player("Safari")), (5000, lambda: adapter_now("safari")), (500, shot("now-playing-safari")),
-    (300, lambda: M.osa('tell application "Safari" to quit')), (300, lambda: level("end")), (300, ram), (300, done),
+    (300, real_player), (5000, lambda: adapter_now("playing")), (500, shot("now-playing")),
+    (300, js("setMode('peek'); renderPeek()")), (2500, shot("now-playing-drawer")), (300, js("setMode('pill')")),
+    (500, lambda: host.media.command("pause")), (2500, lambda: adapter_now("paused")), (300, shot("paused")),
+    (300, lambda: host.media.command("play")), (2500, lambda: adapter_now("resumed")), (300, shot("resumed")),
+    (300, stop_player),
+    (300, lambda: level("end")), (300, ram), (300, done),
 ]
 QTimer.singleShot(500, start)
 QTimer.singleShot(180_000, app.quit)        # never hang the runner
