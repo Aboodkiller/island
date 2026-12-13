@@ -50,11 +50,14 @@ def main(pydir):
         n = todo.pop()
         if n in need:
             continue
-        fw = os.path.join(lib, n + ".framework", n)
-        if not os.path.exists(fw):
+        cands = [os.path.join(lib, n + ".framework", n)] + glob.glob(os.path.join(lib, n + ".framework", "Versions", "*", n))
+        fw = next((c for c in cands if os.path.isfile(c)), None)   # pip drops the framework symlinks: Versions/A/<name>
+        if fw is None:
             continue
         need.add(n)
         todo += list(links(fw))
+    if "QtCore" not in need or "QtWebEngineCore" not in need:
+        sys.exit(f"trim_qt_mac: dependency scan found {sorted(need)} - not trimming (it would break Qt)")
     keep_mods = set(USED) | need                 # shiboken imports the Python module of every Qt library in use
     gone = []
 

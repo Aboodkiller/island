@@ -68,18 +68,49 @@ def make_panel(widget, level=LEVEL, all_spaces=True):
             w.setBecomesKeyOnlyIfNeeded_(True)
         if hasattr(w, "setAnimationBehavior_"):
             w.setAnimationBehavior_(2)                       # NSWindowAnimationBehaviorNone: no zoom-in on show
+        place_frame(widget, w)
+        if widget.isVisible():
+            w.setAlphaValue_(max(0.0, min(1.0, float(widget.windowOpacity()))))
+            w.orderFrontRegardless()                         # as Boring Notch: in front even while another app is active
         return True
     except Exception as e:
         print("mac: panel setup failed:", e)
         return False
 
 
-def keep_panel(widget, level=LEVEL):
-    """Put the panel back above the menu bar if Qt moved it (cheap: reads the level, fixes only when it changed)."""
-    w = nswindow(widget)
+def _cocoa_rect(widget):
+    """The widget's Qt geometry (top-left origin, y down) as a Cocoa frame (bottom-left origin of the main screen)."""
+    g = widget.frameGeometry()
+    top = AppKit.NSScreen.screens()[0].frame().size.height
+    return AppKit.NSMakeRect(g.x(), top - (g.y() + g.height()), g.width(), g.height())
+
+
+def place_frame(widget, w=None):
+    """Put the native window exactly where Qt wants it - AppKit would push it below the menu bar otherwise."""
+    w = w or nswindow(widget)
+    if w is None:
+        return
     try:
-        if w is not None and int(w.level()) != level:
+        r, f = _cocoa_rect(widget), w.frame()
+        if (abs(f.origin.x - r.origin.x) > .5 or abs(f.origin.y - r.origin.y) > .5
+                or abs(f.size.width - r.size.width) > .5 or abs(f.size.height - r.size.height) > .5):
+            w.setFrame_display_(r, True)
+    except Exception as e:
+        print("mac: frame:", e)
+
+
+def keep_panel(widget, level=LEVEL):
+    """Every second: back above the menu bar, at the very top, on screen - if Qt or AppKit moved it."""
+    w = nswindow(widget)
+    if w is None:
+        return
+    try:
+        if int(w.level()) != level:
             make_panel(widget, level)
+            return
+        place_frame(widget, w)
+        if widget.isVisible() and not w.isVisible():
+            w.orderFrontRegardless()
     except Exception:
         pass
 
@@ -518,6 +549,91 @@ def open_app(path_or_name):
         return True
     except Exception:
         return False
+
+
+# ============================================================== a global hotkey (Carbon: no Accessibility needed)
+class EventHotKeyID(ctypes.Structure):
+    _fields_ = [("signature", ctypes.c_uint32), ("id", ctypes.c_uint32)]
+
+
+class EventTypeSpec(ctypes.Structure):
+    _fields_ = [("eventClass", ctypes.c_uint32), ("eventKind", ctypes.c_uint32)]
+
+
+def _fourcc(s):
+    return int.from_bytes(s.encode("ascii"), "big")
+
+
+_HK = {"refs": [], "cb": None, "handlers": {}}
+OPTION, CONTROL, COMMAND, SHIFT = 2048, 4096, 256, 512
+KEY_SPACE = 49
+
+
+def hotkey(keycode, mods, fn):
+    """Call fn() (on the main thread) when the key combo is pressed anywhere. True if macOS accepted the combo."""
+    try:
+        carbon = ctypes.cdll.LoadLibrary("/System/Library/Frameworks/Carbon.framework/Carbon")
+    except OSError as e:
+        print("mac: no Carbon for hotkeys:", e)
+        return False
+    if _HK["cb"] is None:
+        HANDLER = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)
+
+        def on_key(_call, event, _data):
+            hk = EventHotKeyID()
+            carbon.GetEventParameter(ctypes.c_void_p(event), _fourcc("----"), _fourcc("hkid"), None,
+                                     ctypes.sizeof(hk), None, ctypes.byref(hk))
+            f = _HK["handlers"].get(hk.id)
+            if f:
+                try:
+                    f()
+                except Exception as e:
+                    print("hotkey:", e)
+            return 0
+        _HK["cb"] = HANDLER(on_key)
+        carbon.GetApplicationEventTarget.restype = ctypes.c_void_p
+        spec = EventTypeSpec(_fourcc("keyb"), 5)                    # kEventClassKeyboard / kEventHotKeyPressed
+        ref = ctypes.c_void_p()
+        carbon.InstallEventHandler(ctypes.c_void_p(carbon.GetApplicationEventTarget()), _HK["cb"], 1,
+                                   ctypes.byref(spec), None, ctypes.byref(ref))
+    hid = len(_HK["handlers"]) + 1
+    out = ctypes.c_void_p()
+    st = carbon.RegisterEventHotKey(ctypes.c_uint32(keycode), ctypes.c_uint32(mods),
+                                    EventHotKeyID(_fourcc("isld"), hid),
+                                    ctypes.c_void_p(carbon.GetApplicationEventTarget()), 0, ctypes.byref(out))
+    if st != 0:
+        print(f"mac: hotkey {keycode}/{mods} refused ({st})")
+        return False
+    _HK["handlers"][hid] = fn
+    _HK["refs"].append(out)
+    return True
+
+
+# ============================================================== AirDrop + hiding from screen sharing
+def airdrop(paths):
+    """Open the AirDrop sheet for these files."""
+    if AppKit is None:
+        return False
+    try:
+        svc = AppKit.NSSharingService.sharingServiceNamed_(AppKit.NSSharingServiceNameSendViaAirDrop)
+        items = [AppKit.NSURL.fileURLWithPath_(p) for p in paths if os.path.exists(p)]
+        if svc is None or not items or not svc.canPerformWithItems_(items):
+            return False
+        svc.performWithItems_(items)
+        return True
+    except Exception as e:
+        print("mac: airdrop:", e)
+        return False
+
+
+def hide_from_capture(widget, on):
+    """Keep the island out of screenshots, recordings and screen sharing (Zoom, Meet...) - or put it back."""
+    w = nswindow(widget)
+    if w is not None:
+        try:
+            w.setSharingType_(0 if on else 1)        # NSWindowSharingNone / ReadOnly
+        except Exception as e:
+            print("mac: sharing type:", e)
 
 
 # ============================================================== start at login (a LaunchAgent)

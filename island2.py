@@ -2215,6 +2215,12 @@ class Host(QWidget):
         self.state = self.load_state()
         if MAC and "compact" not in self.state:     # r81: a Mac starts as the small notch (the menu bar stays usable)
             self.state["compact"] = True
+        if MAC and os.environ.get("ISLAND_APP") and not self.state.get("login_set"):
+            try:                                     # the app's first run: open at login (the tray menu turns it off)
+                island_mac.install_login(os.environ["ISLAND_APP"])
+                self.state["login_set"] = True
+            except Exception as e:
+                print("mac login item:", e)
         self.popw = self.popw_warm = None          # the popped-out player window / its waiting copy
         if not self.state.get("home43"):          # r43: the player pops out now, so the island goes home: top, dead centre
             self.state.update(home43=True, dock="top", anchor=None)
@@ -2468,7 +2474,21 @@ class Host(QWidget):
         g.setPen(Qt.NoPen)
         g.drawEllipse(12, 27, 10, 10)
         g.end()
-        self.tray = QSystemTrayIcon(QIcon(pm), self)
+        icon = QIcon(pm)
+        if MAC:                       # r81: a menu-bar "template" icon (macOS tints it for light / dark menu bars)
+            pm = QPixmap(44, 44)
+            pm.fill(Qt.transparent)
+            g = QPainter(pm)
+            g.setRenderHint(QPainter.Antialiasing)
+            g.setBrush(QBrush(QColor(0, 0, 0)))
+            g.setPen(Qt.NoPen)
+            g.drawRoundedRect(3, 13, 38, 18, 9, 9)
+            g.setCompositionMode(QPainter.CompositionMode_Clear)
+            g.drawEllipse(9, 17, 10, 10)
+            g.end()
+            icon = QIcon(pm)
+            icon.setIsMask(True)
+        self.tray = QSystemTrayIcon(icon, self)
         self.tray.setToolTip("Island")
         self.tray.activated.connect(lambda r: self.js("mode", "panel") if r == QSystemTrayIcon.Trigger else None)
         self.tray_menu = QMenu()
@@ -3596,6 +3616,13 @@ class Host(QWidget):
                 QTimer.singleShot(8000, lambda: self.refresh_apps(False))
             if MAC:
                 QTimer.singleShot(300, self.mac_panel)
+                if not getattr(self, "_mac_keys", False):          # the command bar: Option+Space (or Ctrl+Option+Space)
+                    self._mac_keys = True
+                    ok = island_mac.hotkey(island_mac.KEY_SPACE, island_mac.OPTION, lambda: self.open_cmd(""))
+                    if not ok:
+                        island_mac.hotkey(island_mac.KEY_SPACE, island_mac.OPTION | island_mac.CONTROL, lambda: self.open_cmd(""))
+                if self.settings.get("hide_capture", False):
+                    island_mac.hide_from_capture(self, True)
             if self.state.get("dash") and getattr(self, "dash", None) is None:
                 scr = self.dash_screen()
                 if scr is not None:
@@ -3822,7 +3849,7 @@ class Host(QWidget):
             self.open_cmd(f"score {arg} ")
         elif name == "study_exam":
             self.open_cmd(f"exam {arg} ")
-        elif name in ("shelf_open", "shelf_dir", "shelf_rm", "shelf_drag", "shelf_clear"):
+        elif name in ("shelf_open", "shelf_dir", "shelf_rm", "shelf_drag", "shelf_clear", "shelf_air"):
             self.shelf_act(name, arg)
         elif name == "media_seek":
             if getattr(self, "_media_remote", False) and self.sp_remote_on():
@@ -4729,7 +4756,7 @@ class Host(QWidget):
         mn.addAction("Settings", lambda: self.js("openTab", "Settings"))
         mn.addAction("Set up my day…  (city, week, meals, gym, study)", self.open_setup)
         mn.addAction("Dashboard  (open / close)", self.toggle_dash)
-        mn.addAction("Command bar  (Win+Alt+Space)", lambda: self.open_cmd(""))
+        mn.addAction("Command bar  (⌥Space)" if MAC else "Command bar  (Win+Alt+Space)", lambda: self.open_cmd(""))
         mn.addAction("Test notification", self.test_toast)
         a = QAction("Compact island", mn, checkable=True)
         a.setChecked(bool(self.state.get("compact")))
@@ -4767,9 +4794,23 @@ class Host(QWidget):
             a.triggered.connect(lambda _=False, s=s: self.set_dash(s))
             dm2.addAction(a)
         a = QAction("Hide over fullscreen apps", mn, checkable=True)
-        a.setChecked(True)
-        a.setEnabled(False)
+        if MAC:                      # r81: a Mac shows the notch over fullscreen apps unless you say so
+            a.setChecked(bool(self.settings.get("hide_fs", False)))
+            a.triggered.connect(lambda on: self.set_setting("hide_fs", bool(on)))
+        else:
+            a.setChecked(True)
+            a.setEnabled(False)
         mn.addAction(a)
+        if MAC:
+            a = QAction("Hide from screen sharing and recordings", mn, checkable=True)
+            a.setChecked(bool(self.settings.get("hide_capture", False)))
+            a.triggered.connect(lambda on: (self.set_setting("hide_capture", bool(on)), island_mac.hide_from_capture(self, bool(on))))
+            mn.addAction(a)
+        if MAC and os.environ.get("ISLAND_APP"):
+            a = QAction("Open at login", mn, checkable=True)
+            a.setChecked(os.path.exists(island_mac.AGENT))
+            a.triggered.connect(lambda on: island_mac.install_login(os.environ["ISLAND_APP"]) if on else island_mac.remove_login())
+            mn.addAction(a)
         mn.addSeparator()
         mn.addAction("Quit", QApplication.quit)
 
@@ -7067,6 +7108,9 @@ class Host(QWidget):
                 island_mac.reveal(pth)
         elif name == "shelf_drag":
             QTimer.singleShot(0, lambda: self.shelf_drag(pth))
+        elif name == "shelf_air" and MAC:              # r81: AirDrop it (Boring Notch / NotchNook's tray)
+            if not island_mac.airdrop([pth]):
+                self.hud("info", "AirDrop isn't available", ms=1600)
 
     def shelf_drag(self, pth):
         """A real Windows drag of that file out of the island (copies it where you drop it)."""
