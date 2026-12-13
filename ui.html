@@ -2534,7 +2534,7 @@ body.away .mini-media .art::before,body.away .art.mm::before,body.away .live>.ar
 .hud.cg .wr .hb{flex:1 1 auto;max-width:120px}
 body.camgap.dock-top #L-live,body.camgap.dock-top #L-toast,body.camgap.dock-top #L-cmd,body.camgap.dock-top #L-imenu,
 body.camgap.dock-top #L-sound,body.camgap.dock-top #L-music,body.camgap.dock-top #L-voice,body.camgap.dock-top #L-shelf,
-body.camgap.dock-top #L-drop{padding-top:var(--camh,0px);box-sizing:border-box}
+body.camgap.dock-top #L-drop,body.camgap.dock-top #L-panel{padding-top:var(--camh,0px);box-sizing:border-box}
 .dmir{position:relative;width:100%;height:100%;min-height:120px;display:flex;align-items:center;justify-content:center;padding:4px 0 6px}
 .mirv{height:100%;max-height:150px;aspect-ratio:4/3;object-fit:cover;border-radius:18px;transform:scaleX(-1);background:#05070b;
   box-shadow:0 0 0 1px rgba(255,255,255,.08),0 10px 30px -12px rgba(0,0,0,.8)}
@@ -3135,7 +3135,7 @@ function pillAutoHeight() {          // r80: the side pill is as tall as what's 
 /* Mac (r81): on a notched MacBook nothing can show behind the camera. The closed island splits into a left and a right
    wing with a black gap exactly as wide as the camera housing between them (like Boring Notch's live activities),
    and stays symmetric so the gap sits right over the camera. S.cam = {w, h} comes from Python (island_mac.notch). */
-const CAM_DOWN = new Set(["live", "toast", "cmd", "imenu", "sound", "music", "voice", "shelf", "drop"]);
+const CAM_DOWN = new Set(["live", "toast", "cmd", "imenu", "sound", "music", "voice", "shelf", "drop", "panel"]);
 function camDown(mode, r) {          // r81: under a Mac notch these start below the camera (like the iPhone's expanded island)
   return r && camOn() && CAM_DOWN.has(mode) ? [r[0], r[1] + S.cam.h, r[2]] : r;
 }
