@@ -57,8 +57,45 @@ ART = "data:image/svg+xml;base64," + base64.b64encode(
 N = [0]
 
 
+DOM = ("JSON.stringify({mode:S.mode, cls:isl.className, morphing:MO.on, x:MO.x.map(Math.round), t:MO.t.map(Math.round),"
+       " on:[...document.querySelectorAll('.layer.on')].map(e=>{const c=getComputedStyle(e), r=e.getBoundingClientRect();"
+       " return e.id+' op='+c.opacity+' f='+c.filter+' vis='+c.visibility+' r='+[r.x,r.y,r.width,r.height].map(Math.round)}),"
+       " pill:($('L-pill')||{}).innerText, pillLen:(($('L-pill')||{}).innerHTML||'').length, fps:window.__fps||null,"
+       " vis:document.visibilityState, hidden:document.hidden})")
+
+
+def settle(name, then, t0=None):
+    """Wait for the island's shape spring to come to rest (a cold runner draws ~3 frames a second), then go on."""
+    t0 = t0 or __import__("time").time()
+
+    def got(r):
+        busy = r is True and __import__("time").time() - t0 < 15
+        if busy:
+            QTimer.singleShot(250, lambda: settle(name, then, t0))
+        else:
+            REPORT.setdefault("settle_s", {})[name] = round(__import__("time").time() - t0, 1)
+            then()
+    host.page.runJavaScript("MO.on", 0, got)
+
+
 def shot(name, screen=True):
-    def f():
+    def f(nxt):
+        settle(name, lambda: _shot(name, screen, nxt))
+    f.chain = True
+    return f
+
+
+def _shot(name, screen, nxt):
+    def dumped(r):
+        REPORT.setdefault("dom", {})[name] = r
+        print("dom", name, r, flush=True)
+        _grab(name, screen)
+        nxt()
+    host.page.runJavaScript(DOM, 0, dumped)
+
+
+def _grab(name, screen=True):
+    if True:
         N[0] += 1
         base = os.path.join(OUT, f"{N[0]:02d}-{name}")
         host.view.grab().save(base + ".png")
@@ -66,7 +103,6 @@ def shot(name, screen=True):
             g = host.screen().geometry()
             subprocess.run(["/usr/sbin/screencapture", "-x", f"-R0,0,{g.width()},260", base + "-screen.png"], timeout=20)
         print("shot", name, flush=True)
-    return f
 
 
 def js(code):
@@ -166,21 +202,44 @@ def start():
         QTimer.singleShot(300, start)
         return
     REPORT["ready_s"] = round(__import__("time").time() - T0, 1)
-    for ms, fn in seq:
-        QTimer.singleShot(ms, fn)
+    try:                                    # the runner's cursor may sit over the island and hover it open
+        M.Quartz.CGWarpMouseCursorPosition((host.screen().geometry().width() - 40, host.screen().geometry().height() - 40))
+    except Exception as e:
+        print("cursor:", e)
+    host.page.runJavaScript("(()=>{let n=0,t0=performance.now();const f=t=>{n++;if(t-t0<2000)requestAnimationFrame(f);"
+                            "else window.__fps=+(n*1000/(t-t0)).toFixed(1)};requestAnimationFrame(f)})()")
+    run(0)
 
 
-T = 1500
-seq = [
-    (T, report), (T + 50, lambda: level("ready")), (T + 100, lambda: diag("ready")), (T + 200, shot("compact")),
-    (T + 600, media), (T + 2600, shot("compact-music")),
-    (T + 3000, js("S.compact=false; S.pillH=null; send('compact', false); renderPill(); setMode('pill')")), (T + 5200, shot("full-pill")), (T + 5300, lambda: diag("full")),
-    (T + 5600, lambda: host.handle_cmd("focus 25")), (T + 6000, js("S.hud=null; setMode('pill')")), (T + 8200, shot("focus")),
-    (T + 8600, js("S.compact=true; S.pillH=null; renderPill(); setMode('pill')")), (T + 10600, shot("compact-focus")),
-    (T + 11000, lambda: host.handle_cmd("focus stop")), (T + 11200, js("S.hud=null; setMode('peek'); renderPeek()")), (T + 13400, shot("drawer")),
-    (T + 13800, js("setMode('panel')")), (T + 16000, shot("panel")),
-    (T + 16400, js("setMode('pill')")), (T + 18000, lambda: level("end")), (T + 18500, ram), (T + 19000, done),
+def run(i):
+    """The steps run one after another; a shot waits for the island to settle, so a slow runner never shoots mid-morph."""
+    if i >= len(seq):
+        return
+    wait, fn = seq[i]
+
+    def go():
+        if getattr(fn, "chain", False):
+            fn(lambda: run(i + 1))
+        else:
+            fn()
+            run(i + 1)
+    QTimer.singleShot(wait, go)
+
+
+seq = [            # (ms after the previous step, step)
+    (1500, report), (50, lambda: level("ready")), (50, lambda: diag("ready")), (100, shot("compact")),
+    (300, media), (2000, shot("compact-music")),
+    (300, js("S.compact=false; S.pillH=null; send('compact', false); renderPill(); setMode('pill')")), (2000, shot("full-pill")),
+    (100, lambda: diag("full")),
+    (300, lambda: host.handle_cmd("focus 25")), (400, js("S.hud=null; setMode('pill')")), (2000, shot("focus")),
+    (300, js("S.compact=true; S.pillH=null; renderPill(); setMode('pill')")), (2000, shot("compact-focus")),
+    (300, lambda: host.handle_cmd("focus stop")), (200, js("S.hud=null; renderPill(); setMode('pill')")), (2000, shot("compact-after")),
+    (300, js("S.hud=null; setMode('peek'); renderPeek()")), (2000, shot("drawer")),
+    (300, js("setMode('panel')")), (2000, shot("panel")),
+    (300, lambda: host.js("toast", dict(cat="WA", kicker="Water", title="Drink a glass now", body="0.5 / 3 L today", body2="",
+                                         actions=["Done"], timeout=20, more=0))), (1500, shot("toast")),
+    (300, js("setMode('pill')")), (1500, lambda: level("end")), (300, ram), (300, done),
 ]
 QTimer.singleShot(500, start)
-QTimer.singleShot(90_000, app.quit)        # never hang the runner
+QTimer.singleShot(180_000, app.quit)        # never hang the runner
 app.exec()

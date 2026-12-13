@@ -2532,6 +2532,9 @@ body.away .mini-media .art::before,body.away .art.mm::before,body.away .live>.ar
 .hud.cg .wing{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:10px}
 .hud.cg .wr{justify-content:flex-end}
 .hud.cg .wr .hb{flex:1 1 auto;max-width:120px}
+body.camgap.dock-top #L-live,body.camgap.dock-top #L-toast,body.camgap.dock-top #L-cmd,body.camgap.dock-top #L-imenu,
+body.camgap.dock-top #L-sound,body.camgap.dock-top #L-music,body.camgap.dock-top #L-voice,body.camgap.dock-top #L-shelf,
+body.camgap.dock-top #L-drop{padding-top:var(--camh,0px);box-sizing:border-box}
 </style>
 </head>
 <body class="dock-top" style="transition:translate .5s cubic-bezier(.22,1,.36,1)">
@@ -2751,8 +2754,8 @@ function size(mode) {
   const mini = miniSize(side);
   if (mode === "pill" && S.tucked) return side ? [6, 150, 3] : [150, 6, 3];
   const ly = lyrShown() ? 58 : 0;
-  if (!side) return ({pill:S.compact ? mini : [S.pillNat || pw,46,23], peek:dwSize(false), panel:[540,panelH(Math.min(720,vh-28)),30],
-                      toast:[600,tH(false),30], live:[480,62,31], sound:[Math.max(660, pw + 20),sndH,30], music:S.mview === "full" ? mFull(false, vh) : [660,128,64], hud:[hudW,hudH,23], cmd:[580,S.cmdH || cmdH,28], imenu:[400,S.imH || 380,28], voice:[460,S.voA ? 64 + 19 * (Math.min(5, Math.ceil(S.voA / 54)) - 1) + 8 : 64,32]})[mode];
+  if (!side) return camDown(mode, ({pill:S.compact ? mini : [S.pillNat || pw,46,23], peek:dwSize(false), panel:[540,panelH(Math.min(720,vh-28)),30],
+                      toast:[600,tH(false),30], live:[480,62,31], sound:[Math.max(660, pw + 20),sndH,30], music:S.mview === "full" ? mFull(false, vh) : [660,128,64], hud:[hudW,hudH,23], cmd:[580,S.cmdH || cmdH,28], imenu:[400,S.imH || 380,28], voice:[460,S.voA ? 64 + 19 * (Math.min(5, Math.ceil(S.voA / 54)) - 1) + 8 : 64,32]})[mode]);
   return ({pill:S.compact ? mini : [72,S.sideNat || 230,36], peek:dwSize(true), panel:[540,panelH(Math.min(760,vh-20)),30],
            toast:[380,tH(true),30], live:[300,84,30], sound:[360,sndH,30], music:S.mview === "full" ? mFull(true, vh) : [360,156,32], hud:[Math.min(360, hudW),hudH + 6,24], cmd:[380,S.cmdH || cmdH,26], imenu:[360,S.imH || 400,26], voice:[320,S.voA ? Math.max(120, 70 + 19 * Math.min(6, Math.ceil(S.voA / 30))) : 120,30]})[mode];
 }
@@ -3127,6 +3130,10 @@ function pillAutoHeight() {          // r80: the side pill is as tall as what's 
 /* Mac (r81): on a notched MacBook nothing can show behind the camera. The closed island splits into a left and a right
    wing with a black gap exactly as wide as the camera housing between them (like Boring Notch's live activities),
    and stays symmetric so the gap sits right over the camera. S.cam = {w, h} comes from Python (island_mac.notch). */
+const CAM_DOWN = new Set(["live", "toast", "cmd", "imenu", "sound", "music", "voice", "shelf", "drop"]);
+function camDown(mode, r) {          // r81: under a Mac notch these start below the camera (like the iPhone's expanded island)
+  return r && camOn() && CAM_DOWN.has(mode) ? [r[0], r[1] + S.cam.h, r[2]] : r;
+}
 function camOn() { return !!(S.cam && S.cam.w > 0 && S.dock === "top" && !DASH && !DECK); }
 function camWrap(L, R) {
   return camOn() ? `<div class="wing wl">${L}</div><i class="camgap" style="width:${S.cam.w + 14}px"></i><div class="wing wr">${R}</div>` : L + R;
@@ -5633,6 +5640,7 @@ window.island = {
   cam(x) {                                               // r81: a Mac notch (w, h in px) or null
     S.cam = x && x.w > 0 ? x : null;
     document.body.classList.toggle("camgap", !!S.cam);
+    document.body.style.setProperty("--camh", (S.cam ? S.cam.h : 0) + "px");
     S.pillH = null; S.pillNat = 0;
     if (S.mode === "pill") { renderPill(); setMode("pill"); }
   },
