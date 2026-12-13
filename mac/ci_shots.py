@@ -64,7 +64,8 @@ DOM = ("JSON.stringify({mode:S.mode, cls:isl.className, morphing:MO.on, x:MO.x.m
        " return e.id+' op='+c.opacity+' f='+c.filter+' vis='+c.visibility+' r='+[r.x,r.y,r.width,r.height].map(Math.round)}),"
        " pill:($('L-pill')||{}).innerText, pillLen:(($('L-pill')||{}).innerHTML||'').length, fps:window.__fps||null,"
        " vis:document.visibilityState, hidden:document.hidden,"
-       " media:S.media?{t:S.media.title,a:S.media.artist,app:S.media.app,p:S.media.playing,pos:S.media.pos}:null})")
+       " media:S.media?{t:S.media.title,a:S.media.artist,app:S.media.app,p:S.media.playing,pos:S.media.pos}:null,"
+       " mm:window.__mm||0, md:window.__md||0})")
 
 
 def settle(name, then, t0=None):
@@ -176,6 +177,56 @@ def adapter_now(tag):
     subprocess.run(["/usr/sbin/screencapture", "-x", os.path.join(OUT, f"full-{tag}.png")], timeout=20)
 
 
+def mouse(*pts, click=False):
+    """Real mouse events through the window server (what a trackpad does), to test hover and click."""
+    def f():
+        Q = M.Quartz
+        try:
+            REPORT.setdefault("app_active", []).append(bool(M.AppKit.NSApplication.sharedApplication().isActive()))
+            for x, y in pts:
+                Q.CGEventPost(Q.kCGHIDEventTap, Q.CGEventCreateMouseEvent(None, Q.kCGEventMouseMoved, (x, y), 0))
+                __import__("time").sleep(0.03)
+            if click:
+                x, y = pts[-1]
+                for t in (Q.kCGEventLeftMouseDown, Q.kCGEventLeftMouseUp):
+                    Q.CGEventPost(Q.kCGHIDEventTap, Q.CGEventCreateMouseEvent(None, t, (x, y), 0))
+                    __import__("time").sleep(0.06)
+        except Exception as e:
+            print("mouse:", e)
+    return f
+
+
+def worker_state(tag):
+    w = host.media
+    d = dict(lines=getattr(w, "lines", None), err=getattr(w, "err", None), state_title=(getattr(w, "state", {}) or {}).get("title"),
+             last=(getattr(w, "last", None) or {}).get("title") if getattr(w, "last", None) else None,
+             proc=(w.proc.poll() if getattr(w, "proc", None) else "none"))
+    REPORT.setdefault("worker", {})[tag] = d
+    print("worker", tag, d, flush=True)
+    pl, fw = M._vendor()
+    if pl and tag == "playing":                         # the stream itself, 4 s, while the player plays
+        try:
+            r = subprocess.run(["/usr/bin/perl", pl, fw, "stream", "--no-artwork"], capture_output=True, text=True, timeout=4)
+        except subprocess.TimeoutExpired as e:
+            r = e
+        out = (r.stdout or b"")
+        err = (r.stderr or b"")
+        out = out.decode() if isinstance(out, bytes) else out
+        err = err.decode() if isinstance(err, bytes) else err
+        REPORT["stream_probe"] = dict(out=out[:1500], err=err[:800])
+        print("stream probe", REPORT["stream_probe"], flush=True)
+
+
+def tracking():
+    try:
+        v = M.objc.objc_object(c_void_p=int(host.winId()))
+        REPORT["tracking"] = [dict(opts=hex(int(a.options())), ours=bool(a.userInfo() and a.userInfo().get("island")))
+                              for a in v.trackingAreas()]
+        print("tracking", REPORT["tracking"], flush=True)
+    except Exception as e:
+        print("tracking:", e)
+
+
 PLAYER = []
 
 
@@ -252,6 +303,8 @@ def start():
         M.Quartz.CGWarpMouseCursorPosition((host.screen().geometry().width() - 40, host.screen().geometry().height() - 40))
     except Exception as e:
         print("cursor:", e)
+    host.page.runJavaScript("addEventListener('mousemove',()=>window.__mm=(window.__mm||0)+1,true);"
+                            "addEventListener('mousedown',()=>window.__md=(window.__md||0)+1,true)")
     host.page.runJavaScript("(()=>{let n=0,t0=performance.now();const f=t=>{n++;if(t-t0<2000)requestAnimationFrame(f);"
                             "else window.__fps=+(n*1000/(t-t0)).toFixed(1)};requestAnimationFrame(f)})()")
     run(0)
@@ -286,11 +339,16 @@ seq = [            # (ms after the previous step, step)
                                          actions=["Done"], timeout=20, more=0))), (1500, shot("toast")),
     (300, js("setMode('pill')")), (1500, lambda: M.set_volume(30)), (900, shot("vol-hud", wait=False)),
     (1500, lambda: REPORT.__setitem__("volume_after", M.output_volume())),
-    (300, real_player), (5000, lambda: adapter_now("playing")), (500, shot("now-playing")),
+    (300, real_player), (5000, lambda: adapter_now("playing")), (100, lambda: worker_state("playing")), (500, shot("now-playing")),
     (300, js("setMode('peek'); renderPeek()")), (2500, shot("now-playing-drawer")), (300, js("setMode('pill')")),
-    (500, lambda: host.media.command("pause")), (2500, lambda: adapter_now("paused")), (300, shot("paused")),
+    (500, lambda: host.media.command("pause")), (2500, lambda: adapter_now("paused")), (100, lambda: worker_state("paused")), (300, shot("paused")),
     (300, lambda: host.media.command("play")), (2500, lambda: adapter_now("resumed")), (300, shot("resumed")),
     (300, stop_player),
+    (300, tracking), (300, js("S.compact=true; S.pillH=null; renderPill(); setMode('pill')")),
+    (1500, mouse((512, 400), (512, 250), (512, 120), (512, 60), (512, 30), (500, 16), (512, 14))), (1800, shot("hover")),
+    (300, mouse((512, 300), (700, 500), (900, 650))), (2500, shot("unhover")),
+    (300, mouse((512, 200), (512, 60), (512, 14), click=True)), (2500, shot("clicked")),
+    (300, mouse((900, 650))), (300, js("setMode('pill')")),
     (300, lambda: level("end")), (300, ram), (300, done),
 ]
 QTimer.singleShot(500, start)

@@ -69,12 +69,39 @@ def make_panel(widget, level=LEVEL, all_spaces=True):
         if hasattr(w, "setAnimationBehavior_"):
             w.setAnimationBehavior_(2)                       # NSWindowAnimationBehaviorNone: no zoom-in on show
         place_frame(widget, w)
+        hover_always(widget)
         if widget.isVisible():
             w.setAlphaValue_(max(0.0, min(1.0, float(widget.windowOpacity()))))
             w.orderFrontRegardless()                         # as Boring Notch: in front even while another app is active
         return True
     except Exception as e:
         print("mac: panel setup failed:", e)
+        return False
+
+
+TA_MOVED, TA_ACTIVE_IN_APP, TA_ALWAYS = 0x02, 0x40, 0x80
+
+
+def hover_always(widget):
+    """Qt only tracks the mouse while its app is the active one (NSTrackingActiveInActiveApp), and Island never is -
+    so hovering the notch would do nothing. Add a twin of Qt's own tracking area that works always (as Boring Notch's
+    SwiftUI hover does), with the same owner, so Qt - and the page - get the moves. Returns True if it is in place."""
+    if objc is None or AppKit is None:
+        return False
+    try:
+        view = objc.objc_object(c_void_p=int(widget.winId()))
+        areas = list(view.trackingAreas() or [])
+        if any(a.userInfo() is not None and a.userInfo().get("island") for a in areas):
+            return True
+        qt = next((a for a in areas if int(a.options()) & TA_MOVED and a.owner() is not None), None)
+        if qt is None:
+            return False
+        opts = (int(qt.options()) & ~TA_ACTIVE_IN_APP) | TA_ALWAYS
+        view.addTrackingArea_(AppKit.NSTrackingArea.alloc().initWithRect_options_owner_userInfo_(
+            view.bounds(), opts, qt.owner(), {"island": 1}))
+        return True
+    except Exception as e:
+        print("mac: hover tracking:", e)
         return False
 
 
@@ -109,6 +136,7 @@ def keep_panel(widget, level=LEVEL):
             make_panel(widget, level)
             return
         place_frame(widget, w)
+        hover_always(widget)                                  # Qt may rebuild its tracking areas
         if widget.isVisible() and not w.isVisible():
             w.orderFrontRegardless()
     except Exception:
@@ -235,6 +263,7 @@ class MediaWorker(threading.Thread):
         self.proc = None
         self.wake = threading.Event()
         self.lock = threading.Lock()
+        self.lines, self.err = 0, []
 
     def run(self):
         pl, fw = _vendor()
@@ -248,19 +277,27 @@ class MediaWorker(threading.Thread):
             try:
                 self.proc = subprocess.Popen(["/usr/bin/perl", pl, fw, "stream", "--debounce=80"],
                                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
+                # its log goes to stderr: read it all the time, or a full pipe would stall the stream itself
+                threading.Thread(target=self._errs, args=(self.proc,), daemon=True).start()
                 for line in self.proc.stdout:
+                    self.lines += 1
                     try:
                         msg = json.loads(line)
                     except ValueError:
                         continue
                     self.take(msg)
                     fails = 0
-                err = (self.proc.stderr.read() or "").strip()[:300]
-                print("media: adapter stream ended", err)
+                self.proc.wait()
+                print("media: adapter stream ended", self.proc.returncode, " | ".join(self.err[-3:])[:300])
             except Exception as e:
                 print("media: adapter failed:", e)
             fails += 1
             time.sleep(min(30, 2 * fails))
+
+    def _errs(self, proc):
+        for line in proc.stderr:
+            self.err.append(line.strip()[:200])
+            del self.err[:-20]
 
     def take(self, msg):
         p = (msg or {}).get("payload") or {}
