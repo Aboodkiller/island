@@ -2528,6 +2528,10 @@ body.away .mini-media .art::before,body.away .art.mm::before,body.away .live>.ar
 .dw-h.cg .dw-g2{justify-content:flex-end}
 .dw-h.cg .dw-g2 .dw-r{margin-left:10px}
 .dw-h.cg .dw-cam{display:block;height:1px}
+.hud.cg{gap:0}
+.hud.cg .wing{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:10px}
+.hud.cg .wr{justify-content:flex-end}
+.hud.cg .wr .hb{flex:1 1 auto;max-width:120px}
 </style>
 </head>
 <body class="dock-top" style="transition:translate .5s cubic-bezier(.22,1,.36,1)">
@@ -2742,7 +2746,7 @@ function size(mode) {
   const pw = mediaOn() ? 690 : 580;
   const sndH = 24 + 50 + Math.max(1, S.sound && S.sound.ok ? S.sound.apps.length : 1) * 40 + (S.bri || []).length * 40
     + (S.adev && S.adev.ok && (S.adev.out || []).length ? 40 + (S.adevOpen && S.adev[S.adevOpen] ? S.adev[S.adevOpen].length * 33 + 8 : 0) : 0);
-  const hd = S.hud || {}, hudW = hd.img ? 470 : (hd.act || []).length ? 470 : Math.max(hd.v != null ? 420 : 340, hudNeed(hd)), hudH = hd.img ? 88 : 46;
+  const hd = S.hud || {}, hudW = Math.max(hd.img ? 470 : (hd.act || []).length ? 470 : Math.max(hd.v != null ? 420 : 340, hudNeed(hd)), camOn() ? S.cam.w + 330 : 0), hudH = hd.img ? 88 : 46;
   const cmdH = 56 + Math.min(6, S.cmdRows || 0) * 36;
   const mini = miniSize(side);
   if (mode === "pill" && S.tucked) return side ? [6, 150, 3] : [150, 6, 3];
@@ -5165,6 +5169,7 @@ function renderHud() {
   const bar = h.v != null ? `<div class="hb"><b style="width:${Math.round(h.v * 100)}%"></b></div>` : "";
   const acts = (h.act || []).map((a, i) => `<div class="btn ${i ? "" : "pri"}" data-a="hud_act" data-v="${i}">${esc(a)}</div>`).join("");
   if (h.img) $("L-hud").innerHTML = `<div class="hud" style="--c:${c}"><img src="${h.img}" alt=""><div class="hcol"><div class="row" style="gap:8px">${icon}${label}<span class="hr">${esc(h.r || "")}</span></div><div class="row" style="gap:7px">${acts}</div></div></div>`;
+  else if (camOn()) $("L-hud").innerHTML = `<div class="hud cg" style="--c:${c}">${camWrap(icon + label, bar + (h.r ? `<span class="hr">${esc(h.r)}</span>` : "") + acts)}</div>`;    // r81: around the camera
   else $("L-hud").innerHTML = `<div class="hud" style="--c:${c}">${icon}${label}${bar}${h.r ? `<span class="hr">${esc(h.r)}</span>` : ""}${acts}</div>`;
 }
 function hudDone() { if (S.mode === "hud") { setMode(S.hudRet || "pill"); renderAll(); } }
@@ -5623,6 +5628,7 @@ window.island = {
     if (S.mode === "peek" && dwTab() === "ctl" && !S.vdrag) { renderPeek(); if (n0 !== n1) setMode("peek"); }
     if (S.mode === "panel" && S.tab === "System" && !S.vdrag) renderPanel(false);
   },
+  plat(x) { S.plat = x; document.body.classList.toggle("mac", x === "mac"); },
   cam(x) {                                               // r81: a Mac notch (w, h in px) or null
     S.cam = x && x.w > 0 ? x : null;
     document.body.classList.toggle("camgap", !!S.cam);
@@ -5938,6 +5944,16 @@ isl.addEventListener("wheel", e => {
     if (Math.abs(S.swX) > 70 && Date.now() > (S.swLock || 0)) {
       S.swLock = Date.now() + 700; const nx = S.swX > 0; S.swX = 0;
       send(nx ? "media_next" : "media_prev");
+    }
+    return;
+  }
+  if (S.plat === "mac" && !row && Math.abs(e.deltaY) > Math.abs(e.deltaX) && (S.mode === "pill" || (S.mode === "peek" && !e.target.closest(".dwg,.dcl,.dsh,.dw-ctl")))) {
+    // r81: Mac trackpad - two fingers down on the notch opens it, up closes it (Boring Notch / Alcove)
+    e.preventDefault();
+    S.swY = (Date.now() - (S.swYAt || 0) > 350 ? 0 : S.swY || 0) + e.deltaY; S.swYAt = Date.now();
+    if (Date.now() > (S.swYLock || 0)) {
+      if (S.mode === "pill" && S.swY < -45) { S.swYLock = Date.now() + 600; S.swY = 0; clearTimeout(S.hoverT); S.hoverOpenAt = Date.now(); setMode("peek"); renderPeek(); }
+      else if (S.mode === "peek" && S.swY > 45) { S.swYLock = Date.now() + 600; S.swY = 0; clearTimeout(S.hoverT); S.noPeekUntil = Date.now() + 700; setMode("pill"); renderPill(); }
     }
     return;
   }

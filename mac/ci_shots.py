@@ -33,9 +33,10 @@ class Tee:
 LOG = open(os.path.join(OUT, "run.log"), "w", encoding="utf-8")
 sys.stdout = sys.stderr = Tee(sys.__stdout__, LOG)
 REPORT = {}
-if not os.path.exists(os.path.join(ROOT, "island_settings.json")):      # skip the first-run Setup window
-    with open(os.path.join(ROOT, "island_settings.json"), "w") as f:
-        json.dump({"welcomed": True}, f)
+for name, val in (("island_settings.json", {"welcomed": True}), ("island_state.json", {"setup_seen": True})):
+    if not os.path.exists(os.path.join(ROOT, name)):                    # skip the first-run Setup window
+        with open(os.path.join(ROOT, name), "w") as f:
+            json.dump(val, f)
 
 import island2 as I                     # noqa: E402
 import island_mac as M                  # noqa: E402
@@ -84,6 +85,34 @@ def level(tag):
         REPORT.setdefault("levels", {})[tag] = int(w.level())
     except Exception as e:
         REPORT.setdefault("levels", {})[tag] = str(e)
+
+
+def diag(tag):
+    """What macOS thinks of the island's window: visible, alpha, occlusion, and the window server's own list."""
+    w = M.nswindow(host)
+    d = {}
+    try:
+        d.update(ns_visible=bool(w.isVisible()), alpha=float(w.alphaValue()), occl=int(w.occlusionState()),
+                 hides_on_deactivate=bool(w.hidesOnDeactivate()), level=int(w.level()), num=int(w.windowNumber()),
+                 opaque=bool(w.isOpaque()), on_active_space=bool(w.isOnActiveSpace()))
+    except Exception as e:
+        d["ns_error"] = str(e)
+    d.update(qt_visible=host.isVisible(), exposed=bool(host.windowHandle() and host.windowHandle().isExposed()),
+             geom=str(host.geometry()))
+    try:
+        wins = M.Quartz.CGWindowListCopyWindowInfo(M.Quartz.kCGWindowListOptionAll, M.Quartz.kCGNullWindowID) or []
+        d["server"] = [dict(num=x.get("kCGWindowNumber"), layer=x.get("kCGWindowLayer"), alpha=x.get("kCGWindowAlpha"),
+                            onscreen=x.get("kCGWindowIsOnscreen"), b=dict(x.get("kCGWindowBounds") or {}),
+                            name=x.get("kCGWindowName"))
+                       for x in wins if x.get("kCGWindowOwnerPID") == os.getpid()]
+    except Exception as e:
+        d["server_error"] = str(e)
+    REPORT.setdefault("diag", {})[tag] = d
+    try:
+        subprocess.run(["/usr/sbin/screencapture", "-x", "-o", f"-l{d.get('num')}", os.path.join(OUT, f"win-{tag}.png")], timeout=20)
+    except Exception as e:
+        print("window capture:", e)
+    print("diag", tag, json.dumps(d, default=str)[:1500], flush=True)
 
 
 def report():
@@ -143,9 +172,9 @@ def start():
 
 T = 1500
 seq = [
-    (T, report), (T + 50, lambda: level("ready")), (T + 200, shot("compact")),
+    (T, report), (T + 50, lambda: level("ready")), (T + 100, lambda: diag("ready")), (T + 200, shot("compact")),
     (T + 600, media), (T + 2600, shot("compact-music")),
-    (T + 3000, js("S.compact=false; S.pillH=null; send('compact', false); renderPill(); setMode('pill')")), (T + 5200, shot("full-pill")),
+    (T + 3000, js("S.compact=false; S.pillH=null; send('compact', false); renderPill(); setMode('pill')")), (T + 5200, shot("full-pill")), (T + 5300, lambda: diag("full")),
     (T + 5600, lambda: host.handle_cmd("focus 25")), (T + 6000, js("S.hud=null; setMode('pill')")), (T + 8200, shot("focus")),
     (T + 8600, js("S.compact=true; S.pillH=null; renderPill(); setMode('pill')")), (T + 10600, shot("compact-focus")),
     (T + 11000, lambda: host.handle_cmd("focus stop")), (T + 11200, js("S.hud=null; setMode('peek'); renderPeek()")), (T + 13400, shot("drawer")),

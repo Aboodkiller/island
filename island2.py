@@ -3571,6 +3571,7 @@ class Host(QWidget):
             self.audio.watch(False)
             self.push_ai()
             self.js("compact", bool(self.state.get("compact")))
+            self.js("plat", "mac" if MAC else "win" if WIN else "other")
             if self._lyr:
                 self.js("lyrics", self._lyr)
             sp, mm = getattr(self, "sp_pos", None), self.media.last or {}
