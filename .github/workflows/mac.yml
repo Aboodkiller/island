@@ -36,19 +36,6 @@ jobs:
       - name: Now-playing adapter
         run: bash mac/build_adapter.sh
 
-      - name: Control test (a plain red panel above the menu bar)
-        run: python mac/ci_red.py out || true
-
-      - name: Local-network probe (bare WebEngine, Chromium's media router off)
-        env:
-          QTWEBENGINE_CHROMIUM_FLAGS: "--disable-features=MediaRouter,DialMediaRouteProvider,CastMediaRouteProvider --disable-background-networking"
-        run: python mac/ci_lan_probe.py out || true
-
-      - name: Run Island and take screenshots
-        env:
-          ISLAND_FAKE_NOTCH: "185x32"
-        run: python mac/ci_shots.py out
-
       - name: Build Island.app + DMG
         env:
           GH_TOKEN: ${{ github.token }}
@@ -72,6 +59,11 @@ jobs:
           pkill -f island2.py || true
           cp build/mac/Island.dmg out/
           du -sh build/mac/Island.app build/mac/Island.dmg > out/app-size.txt
+
+      - name: Run Island and take screenshots
+        env:
+          ISLAND_FAKE_NOTCH: "185x32"
+        run: python mac/ci_shots.py out
 
       - name: Who asked for the local network?
         if: always()

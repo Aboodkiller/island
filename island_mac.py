@@ -62,6 +62,7 @@ def make_panel(widget, level=LEVEL, all_spaces=True):
         w.setCollectionBehavior_(cb)
         w.setHasShadow_(False)
         w.setHidesOnDeactivate_(False)
+        w.setCanHide_(False)                                 # Cmd+H / "hide others" never hide the notch
         w.setOpaque_(False)
         w.setBackgroundColor_(AppKit.NSColor.clearColor())
         if hasattr(w, "setBecomesKeyOnlyIfNeeded_"):
@@ -161,9 +162,15 @@ def step_back():
     try:
         app = AppKit.NSApplication.sharedApplication()
         if app.isActive():
-            app.deactivate()
+            wins = [w for w in app.windows() if w.isVisible()]
+            if any(int(w.styleMask()) & 1 for w in wins):      # a titled window (Setup, a dialog) is open: leave it
+                return
+            for w in wins:                                     # the notch, desktop widgets, the player: never hidden
+                w.setCanHide_(False)
+            app.hide_(None)        # nothing of ours hides - this only gives the focus back to the app before
+            print("mac: handed the focus back", "ok" if not app.isActive() else "(still active)")
     except Exception as e:
-        print("mac: deactivate:", e)
+        print("mac: step back:", e)
 
 
 # ============================================================== screens and the notch
