@@ -125,6 +125,19 @@ def hide_dock_icon():
         print("mac: activation policy:", e)
 
 
+def step_back():
+    """Opening the app (or logging in) makes it the active app; the island never needs focus to show, so hand it back
+    to whatever was in front - like Boring Notch, which you never "switch to"."""
+    if AppKit is None:
+        return
+    try:
+        app = AppKit.NSApplication.sharedApplication()
+        if app.isActive():
+            app.deactivate()
+    except Exception as e:
+        print("mac: deactivate:", e)
+
+
 # ============================================================== screens and the notch
 def _ns_for(qscreen):
     """The NSScreen matching a Qt screen (same size and x; Cocoa's y runs bottom-up)."""

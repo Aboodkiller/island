@@ -2283,6 +2283,10 @@ class Host(QWidget):
         self.spotify = island_bridge.Bridge(lambda j: self.br_sig.emit(j))
         self.spotify.start()
         self.win_sig.connect(self.on_win)
+        try:                         # r81: only the island's own page, only the camera (the Mac mirror); nothing else
+            self.page.permissionRequested.connect(self.on_permission)
+        except AttributeError:
+            pass
         self.keys = island_win.KeyThread(lambda e: self.win_sig.emit(e))
         self.gpu = island_win.GpuWorker(lambda e: self.win_sig.emit(e))
         self.gpu.start()
@@ -2596,6 +2600,7 @@ class Host(QWidget):
         self._mac_panel = True
         island_mac.make_panel(self)
         if getattr(self, "_mac_keep", None) is None:      # Qt resets the level on show / flag changes: keep it there
+            QTimer.singleShot(400, island_mac.step_back)
             self._mac_keep = QTimer(self)
             self._mac_keep.timeout.connect(lambda: island_mac.keep_panel(self))
             self._mac_keep.start(1000)
@@ -2610,6 +2615,16 @@ class Host(QWidget):
         self.js("cam", n)
 
     # ---------------------------------------------------------- js
+    def on_permission(self, perm):
+        try:
+            from PySide6.QtWebEngineCore import QWebEnginePermission
+            ok = bool(MAC and os.environ.get("ISLAND_APP") and perm.origin().scheme() == "file"
+                      and perm.permissionType() == QWebEnginePermission.PermissionType.MediaVideoCapture)
+            perm.grant() if ok else perm.deny()
+            print("permission:", perm.permissionType().name, "granted" if ok else "denied")
+        except Exception as e:
+            print("permission:", e)
+
     def page_freeze(self):
         """Behind a fullscreen game nobody sees the island: freeze its page (no timers, no animation, no drawing).
         Python keeps running; the page gets everything again when the game is left."""
@@ -3592,6 +3607,8 @@ class Host(QWidget):
             self.push_ai()
             self.js("compact", bool(self.state.get("compact")))
             self.js("plat", "mac" if MAC else "win" if WIN else "other")
+            if MAC and os.environ.get("ISLAND_APP"):     # the app declares camera use (a bare script would be killed)
+                self.js("mirok", True)
             if self._lyr:
                 self.js("lyrics", self._lyr)
             sp, mm = getattr(self, "sp_pos", None), self.media.last or {}
@@ -9008,6 +9025,11 @@ def main():
     # minute with garbage (QTBUG-150562). --expose-gc lets ui.html collect it itself every 15 s (window.gc).
     if "--js-flags" not in os.environ["QTWEBENGINE_CHROMIUM_FLAGS"]:
         os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] += " --js-flags=--expose-gc"
+    if MAC:      # Chromium's Cast finder is what makes macOS ask "find devices on your local network?" - the island
+        f = os.environ["QTWEBENGINE_CHROMIUM_FLAGS"]       # never casts. (Chromium keeps only one --disable-features)
+        if "--disable-features=" not in f:
+            os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = (f + " --disable-features=MediaRouter,DialMediaRouteProvider,"
+                                                        "CastMediaRouteProvider --disable-background-networking")
     if "--gl" in sys.argv:            # fallback if the window background ever renders black
         os.environ["QSG_RHI_BACKEND"] = "opengl"
     lvl, why = render_level()

@@ -72,6 +72,7 @@ cat > "$C/Info.plist" <<PL
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppleEventsUsageDescription</key><string>Island reads the volume and controls your music player.</string>
+  <key>NSCameraUsageDescription</key><string>The Mirror tab shows your camera in the notch, only while it's open.</string>
   <key>NSLocalNetworkUsageDescription</key><string>Island's phone deck lets your phone or tablet on the same Wi-Fi control the music and timers.</string>
 </dict></plist>
 PL

@@ -38,6 +38,8 @@ for name, val in (("island_settings.json", {"welcomed": True}), ("island_state.j
         with open(os.path.join(ROOT, name), "w") as f:
             json.dump(val, f)
 
+os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-features=MediaRouter,DialMediaRouteProvider,"
+                      "CastMediaRouteProvider --disable-background-networking")      # what island2.main() sets on a Mac
 import island2 as I                     # noqa: E402
 import island_mac as M                  # noqa: E402
 from PySide6.QtCore import QTimer, Qt   # noqa: E402
@@ -61,7 +63,8 @@ DOM = ("JSON.stringify({mode:S.mode, cls:isl.className, morphing:MO.on, x:MO.x.m
        " on:[...document.querySelectorAll('.layer.on')].map(e=>{const c=getComputedStyle(e), r=e.getBoundingClientRect();"
        " return e.id+' op='+c.opacity+' f='+c.filter+' vis='+c.visibility+' r='+[r.x,r.y,r.width,r.height].map(Math.round)}),"
        " pill:($('L-pill')||{}).innerText, pillLen:(($('L-pill')||{}).innerHTML||'').length, fps:window.__fps||null,"
-       " vis:document.visibilityState, hidden:document.hidden})")
+       " vis:document.visibilityState, hidden:document.hidden,"
+       " media:S.media?{t:S.media.title,a:S.media.artist,app:S.media.app,p:S.media.playing,pos:S.media.pos}:null})")
 
 
 def settle(name, then, t0=None):
@@ -154,6 +157,18 @@ def diag(tag):
     print("diag", tag, json.dumps(d, default=str)[:1500], flush=True)
 
 
+def real_player():
+    """A real player for the now-playing test: QuickTime Player playing a spoken clip (made with `say`)."""
+    clip = os.path.join(OUT, "island-test.aiff")
+    try:
+        subprocess.run(["/usr/bin/say", "-o", clip, "This is the island now playing test. " * 8], timeout=60)
+        subprocess.run(["/usr/bin/open", "-g", "-a", "QuickTime Player", clip], timeout=20)
+        __import__("time").sleep(3)
+        print("player:", M.osa('tell application "QuickTime Player" to play document 1'), flush=True)
+    except Exception as e:
+        print("player:", e)
+
+
 def report():
     w = M.nswindow(host)
     try:
@@ -243,7 +258,11 @@ seq = [            # (ms after the previous step, step)
     (300, lambda: host.js("toast", dict(cat="WA", kicker="Water", title="Drink a glass now", body="0.5 / 3 L today", body2="",
                                          actions=["Done"], timeout=20, more=0))), (1500, shot("toast")),
     (300, js("setMode('pill')")), (1500, lambda: M.set_volume(30)), (900, shot("vol-hud", wait=False)),
-    (1500, lambda: REPORT.__setitem__("volume_after", M.output_volume())), (300, lambda: level("end")), (300, ram), (300, done),
+    (1500, lambda: REPORT.__setitem__("volume_after", M.output_volume())),
+    (300, real_player), (5000, shot("now-playing")),
+    (300, lambda: host.media.command("pause")), (2500, shot("paused")),
+    (300, lambda: host.media.command("play")), (2500, shot("resumed")),
+    (300, lambda: M.osa('tell application "QuickTime Player" to quit')), (300, lambda: level("end")), (300, ram), (300, done),
 ]
 QTimer.singleShot(500, start)
 QTimer.singleShot(180_000, app.quit)        # never hang the runner

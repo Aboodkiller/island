@@ -2535,6 +2535,11 @@ body.away .mini-media .art::before,body.away .art.mm::before,body.away .live>.ar
 body.camgap.dock-top #L-live,body.camgap.dock-top #L-toast,body.camgap.dock-top #L-cmd,body.camgap.dock-top #L-imenu,
 body.camgap.dock-top #L-sound,body.camgap.dock-top #L-music,body.camgap.dock-top #L-voice,body.camgap.dock-top #L-shelf,
 body.camgap.dock-top #L-drop{padding-top:var(--camh,0px);box-sizing:border-box}
+.dmir{position:relative;width:100%;height:100%;min-height:120px;display:flex;align-items:center;justify-content:center;padding:4px 0 6px}
+.mirv{height:100%;max-height:150px;aspect-ratio:4/3;object-fit:cover;border-radius:18px;transform:scaleX(-1);background:#05070b;
+  box-shadow:0 0 0 1px rgba(255,255,255,.08),0 10px 30px -12px rgba(0,0,0,.8)}
+.mir-m{position:absolute;inset:0;display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;color:var(--mut,#8b95b5);
+  font-size:12px;transition:opacity .3s;pointer-events:none;text-align:center;padding:0 30px}
 </style>
 </head>
 <body class="dock-top" style="transition:translate .5s cubic-bezier(.22,1,.36,1)">
@@ -2848,7 +2853,7 @@ function setMode(mode) {
   if (mode === "peek" && S.mode !== "peek") S.peekFresh = true;
   if (mode === "pill" && S.stay && S.media && S.mode !== "music" && !DECK) { mode = "music"; S.musicKey = null; setTimeout(renderMusic, 0); }
   if (mode !== "pill") S.tucked = false;
-  if (mode !== "peek") S.wEdit = false;
+  if (mode !== "peek") { S.wEdit = false; if (S.mirS) mirOff(); if (S.dtab === "mir") S.dtab = "home"; }
   S.mode = mode;
   if (mode === "panel") S.day = 0;   // python resets to today whenever the panel (re)opens: stay in step
   const [w,h,r] = size(mode);
@@ -3212,7 +3217,8 @@ const DW_I = {
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   expand: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
 };
-const DW_NAME = {home: "Home", lyr: "Lyrics", wid: "Widgets", apps: "Shortcuts", bell: "Notifications", clip: "Clipboard", shelf: "Shelf", ctl: "Sound"};
+const DW_NAME = {home: "Home", lyr: "Lyrics", wid: "Widgets", apps: "Shortcuts", bell: "Notifications", clip: "Clipboard", shelf: "Shelf", mir: "Mirror", ctl: "Sound"};
+DW_I.mir = '<path d="M3.5 8.5A2 2 0 0 1 5.5 6.5h1.8l1.5-2h6.4l1.5 2h1.8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.6"/>';
 DW_I.apps = '<path d="M13 2.5 4.5 13.5H11L10 21.5l8.5-11H12z"/>';
 DW_I.clip = '<rect x="6" y="4" width="12" height="17" rx="2.2"/><path d="M9 4V3h6v1M9 10h6M9 14h4"/>';
 const QK = [["timer", "Timer 25", "timer 25", "#f59e0b"], ["book", "Focus", "focus", "#a78bfa"],
@@ -3245,6 +3251,7 @@ function dwTabs() {                 // only tabs that have something in them
   t.push("wid", "bell");                 // r20: no Shortcuts tab
   if (S.settings && S.settings.values.clips) t.push("clip");
   if ((S.shelf || []).length) t.push("shelf");
+  if (S.mirOK) t.push("mir");            // r81: the Mac app's camera mirror (like Boring Notch / NotchNook)
   t.push("ctl");
   return t;
 }
@@ -3263,8 +3270,28 @@ function dwgEdge() {                // the fade on the right goes away at the en
   g.classList.toggle("end", g.scrollLeft + g.clientWidth >= g.scrollWidth - 4);
 }
 document.addEventListener("scroll", e => { if (e.target.classList && e.target.classList.contains("dwg")) dwgEdge(); }, true);
+/* ---- mirror: the camera in the drawer, only while its tab is open (the green light goes off when it closes) */
+function mirOn(v) {
+  if (!v) return;
+  const m = v.parentElement.querySelector(".mir-m");
+  if (S.mirS) { if (v.srcObject !== S.mirS) v.srcObject = S.mirS; if (m) m.style.opacity = 0; return; }
+  if (S.mirP) return;
+  S.mirP = navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? navigator.mediaDevices.getUserMedia({video: {width: 640, height: 480}, audio: false}) : Promise.reject(new Error("no camera API"));
+  S.mirP.then(st => {
+    S.mirP = null;
+    if (S.mode !== "peek" || dwTab() !== "mir") { st.getTracks().forEach(k => k.stop()); return; }      // closed meanwhile
+    S.mirS = st; const w = document.querySelector("#L-peek .mirv"); if (w) { w.srcObject = st; const mm = w.parentElement.querySelector(".mir-m"); if (mm) mm.style.opacity = 0; }
+  }).catch(e => {
+    S.mirP = null; const mm = document.querySelector("#L-peek .mir-m");
+    if (mm) mm.querySelector("span").textContent = /Permission|NotAllowed/i.test(String(e && (e.name || e))) ? "Camera access is off: System Settings › Privacy › Camera" : "No camera found";
+  });
+}
+function mirOff() {
+  if (S.mirS) { S.mirS.getTracks().forEach(k => k.stop()); S.mirS = null; }
+  const v = document.querySelector("#L-peek .mirv"); if (v) v.srcObject = null;
+}
 function dwGo(t) {
-  S.dtab = t; try { localStorage.setItem("isl_dtab", t); } catch (e) {}
+  S.dtab = t; if (t !== "mir") { try { localStorage.setItem("isl_dtab", t); } catch (e) {} }     // the camera never comes back on by itself
   send("dtab", t);
   setMode("peek"); renderPeek(); updateSoundWatch();
 }
@@ -3628,6 +3655,8 @@ function renderPeek() {
   else if (t === "shelf") body = dwShelf();
   else if (t === "apps") body = dwApps();
   else if (t === "clip") body = dwClip();
+  else if (t === "mir") body = `<div class="dmir"><video class="mirv" autoplay playsinline muted></video>
+    <div class="mir-m">${dwIco("mir", 20)}<span>Starting the camera…</span></div></div>`;
   else body = `<div class="dw-ctl">${soundRows()}</div>`;
   body = body.trim();
   if (t === "clip" && Date.now() - (S.clipAt || 0) > 1500) { S.clipAt = Date.now(); send("dtab", "clip"); }      // fresh list each time
@@ -3674,6 +3703,7 @@ function renderPeek() {
   }
   if (t === "wid") { dwgEdge(); const la = root.querySelector(".wly .la"); if (la && !la.dataset.line) syncLyrics(true); }
   if (t === "bell") { S.bellSeen = Date.now(); try { localStorage.setItem("isl_bell", String(S.bellSeen)); } catch (e) {} }
+  if (t === "mir" && S.mode === "peek") mirOn(root.querySelector(".mirv")); else if (S.mirS) mirOff();
   if (S.dwWas !== t) {               // a new tab slides in softly
     const p = root.querySelector(".dw-p");
     if (p && S.dwWas && p.animate) p.animate([{opacity: 0, transform: "translateY(6px) scale(.985)"}, {opacity: 1, transform: "none"}], {duration: 320, easing: "cubic-bezier(.22,1,.36,1)"});
@@ -5637,6 +5667,7 @@ window.island = {
     if (S.mode === "panel" && S.tab === "System" && !S.vdrag) renderPanel(false);
   },
   plat(x) { S.plat = x; document.body.classList.toggle("mac", x === "mac"); },
+  mirok(x) { S.mirOK = !!x; if (S.mode === "peek") renderPeek(); },
   cam(x) {                                               // r81: a Mac notch (w, h in px) or null
     S.cam = x && x.w > 0 ? x : null;
     document.body.classList.toggle("camgap", !!S.cam);
