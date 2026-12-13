@@ -3960,10 +3960,24 @@ class Host(QWidget):
             set_click_through(self, want)
             if want:
                 self.js("outside")
+            elif MAC:
+                QTimer.singleShot(30, self.mac_nudge)
         # click outside an open panel closes it
         if down and not self.prev_button and not inside and self.mode in ("panel", "sound", "cmd", "music", "shelf"):
             self.js("clickOutside")
         self.prev_button = down
+
+    def mac_nudge(self):
+        """macOS only sends mouse moves to a window that already takes the mouse: once the island stops letting clicks
+        through (the cursor came onto it), hand the page one move where the cursor is - hover works on first touch."""
+        if self.click_through:
+            return
+        tgt = self.view.focusProxy() or self.view
+        g = QCursor.pos()
+        p = tgt.mapFromGlobal(g)
+        if tgt.rect().contains(p):
+            QApplication.sendEvent(tgt, QMouseEvent(QEvent.MouseMove, QPointF(p), QPointF(g), Qt.NoButton, Qt.NoButton,
+                                                    Qt.NoModifier))
 
     def start_drag(self):
         self.dragging = True

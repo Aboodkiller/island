@@ -67,3 +67,19 @@ the camera. Hover opens it (0.3 s), a two-finger swipe down opens it, up closes 
 
 Known limits on Mac: mirroring other apps' notifications isn't possible (macOS keeps the notification database
 private); a new install needs one "Open Anyway" because the app isn't notarized (same as Boring Notch).
+
+## Tested on a real Mac (GitHub's macOS 15 runner, every push)
+
+`mac/ci_shots.py` runs the island on the runner with a pretend 185x32 notch and checks it the way a person would:
+
+| What | Result |
+|---|---|
+| Window | NSPanel level 27 over the menu bar, all Spaces, alpha 1, on screen; Qt resets the level, a 1 s keeper puts it back |
+| Closed island | wings around the camera, content measured symmetric; ears (inverted corners) blend into the menu bar |
+| Hover / click | real mouse events (CGEventPost): hover opens the drawer, leaving closes it, a click opens the panel. Qt 6.12's own tracking area is already `ActiveAlways` (0x287), so hover works while Island isn't the active app |
+| Now playing | a stand-in player (AVPlayer + MPNowPlayingInfoCenter, like Spotify) shows up with title, artist, time; pause/play from the island reach it (MRMediaRemoteSendCommand). The adapter's `stream` never heard a player start on the runner (only its first state), so a `get` safety net runs until the stream proves alive |
+| Volume HUD | Core Audio read 4x a second: a volume change shows in the notch |
+| Under the notch | toasts, live activities, the command bar etc. start below the camera |
+| Built app | Island.app 400 MB / DMG 170 MB (arm64 only, framework duplicates de-linked, dev tools gone), launches from Application Support, ~460 MB RSS |
+
+The runner draws at ~2 fps (no GPU), so the shots wait for the island's spring to settle before taking a picture.
