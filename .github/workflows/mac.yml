@@ -36,10 +36,34 @@ jobs:
       - name: Now-playing adapter
         run: bash mac/build_adapter.sh
 
+      - name: Local-network probe (bare WebEngine)
+        run: python mac/ci_lan_probe.py out || true
+
       - name: Run Island and take screenshots
         env:
           ISLAND_FAKE_NOTCH: "185x32"
         run: python mac/ci_shots.py out
+
+      - name: Build Island.app + DMG
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash mac/build_app.sh "0.9.${{ github.run_number }}"
+
+      - name: Launch the built app
+        env:
+          ISLAND_FAKE_NOTCH: "185x32"
+        run: |
+          D="$HOME/Library/Application Support/Island"
+          mkdir -p "$D" && echo '{"welcomed": true}' > "$D/island_settings.json"
+          open build/mac/Island.app
+          sleep 30
+          screencapture -x out/90-app-launched.png || true
+          pgrep -fl island2.py > out/app-proc.txt || echo "island not running" > out/app-proc.txt
+          cp "$D/island.log" out/app-island.log 2>/dev/null || true
+          ps -A -o rss=,comm= | sort -rn | head -10 > out/app-ram.txt
+          pkill -f island2.py || true
+          cp build/mac/Island.dmg out/
+          du -sh build/mac/Island.app build/mac/Island.dmg > out/app-size.txt
 
       - name: Publish (draft release mac-logs)
         if: always()

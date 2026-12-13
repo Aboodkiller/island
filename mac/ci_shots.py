@@ -33,6 +33,9 @@ class Tee:
 LOG = open(os.path.join(OUT, "run.log"), "w", encoding="utf-8")
 sys.stdout = sys.stderr = Tee(sys.__stdout__, LOG)
 REPORT = {}
+if not os.path.exists(os.path.join(ROOT, "island_settings.json")):      # skip the first-run Setup window
+    with open(os.path.join(ROOT, "island_settings.json"), "w") as f:
+        json.dump({"welcomed": True}, f)
 
 import island2 as I                     # noqa: E402
 import island_mac as M                  # noqa: E402
@@ -59,7 +62,8 @@ def shot(name, screen=True):
         base = os.path.join(OUT, f"{N[0]:02d}-{name}")
         host.view.grab().save(base + ".png")
         if screen:
-            subprocess.run(["/usr/sbin/screencapture", "-x", "-R0,0,1440,220", base + "-screen.png"], timeout=20)
+            g = host.screen().geometry()
+            subprocess.run(["/usr/sbin/screencapture", "-x", f"-R0,0,{g.width()},260", base + "-screen.png"], timeout=20)
         print("shot", name, flush=True)
     return f
 
@@ -72,6 +76,14 @@ def media():
     host.push_media(dict(title="other side of the ocean", artist="Malcolm Todd", album="Sweet Boy", app="Spotify",
                          playing=True, pos=41.0, dur=200.0, art=ART, seek=True, shuf=None, rep=None, srcs=None,
                          aumid="com.spotify.client"))
+
+
+def level(tag):
+    w = M.nswindow(host)
+    try:
+        REPORT.setdefault("levels", {})[tag] = int(w.level())
+    except Exception as e:
+        REPORT.setdefault("levels", {})[tag] = str(e)
 
 
 def report():
@@ -116,18 +128,30 @@ def done():
     app.quit()
 
 
-T = 6000
+T0 = __import__("time").time()
+
+
+def start():
+    """Shots begin once the page is really there (a cold runner needs ~8 s)."""
+    if not host.ready and __import__("time").time() - T0 < 40:
+        QTimer.singleShot(300, start)
+        return
+    REPORT["ready_s"] = round(__import__("time").time() - T0, 1)
+    for ms, fn in seq:
+        QTimer.singleShot(ms, fn)
+
+
+T = 1500
 seq = [
-    (T, report), (T + 200, shot("compact")),
+    (T, report), (T + 50, lambda: level("ready")), (T + 200, shot("compact")),
     (T + 600, media), (T + 2600, shot("compact-music")),
     (T + 3000, js("S.compact=false; S.pillH=null; send('compact', false); renderPill(); setMode('pill')")), (T + 5200, shot("full-pill")),
     (T + 5600, lambda: host.handle_cmd("focus 25")), (T + 6000, js("S.hud=null; setMode('pill')")), (T + 8200, shot("focus")),
     (T + 8600, js("S.compact=true; S.pillH=null; renderPill(); setMode('pill')")), (T + 10600, shot("compact-focus")),
     (T + 11000, lambda: host.handle_cmd("focus stop")), (T + 11200, js("S.hud=null; setMode('peek'); renderPeek()")), (T + 13400, shot("drawer")),
     (T + 13800, js("setMode('panel')")), (T + 16000, shot("panel")),
-    (T + 16400, js("setMode('pill')")), (T + 18500, ram), (T + 19000, done),
+    (T + 16400, js("setMode('pill')")), (T + 18000, lambda: level("end")), (T + 18500, ram), (T + 19000, done),
 ]
-for ms, fn in seq:
-    QTimer.singleShot(ms, fn)
+QTimer.singleShot(500, start)
 QTimer.singleShot(90_000, app.quit)        # never hang the runner
 app.exec()

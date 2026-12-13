@@ -74,6 +74,16 @@ def make_panel(widget, level=LEVEL, all_spaces=True):
         return False
 
 
+def keep_panel(widget, level=LEVEL):
+    """Put the panel back above the menu bar if Qt moved it (cheap: reads the level, fixes only when it changed)."""
+    w = nswindow(widget)
+    try:
+        if w is not None and int(w.level()) != level:
+            make_panel(widget, level)
+    except Exception:
+        pass
+
+
 def hide_dock_icon():
     """Island lives in the notch and the menu bar, not the Dock (like LSUIElement for a script run)."""
     if AppKit is None:

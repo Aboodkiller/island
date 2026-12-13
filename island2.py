@@ -353,6 +353,8 @@ def set_click_through(widget, on):
     w = widget.windowHandle()
     if w is not None:
         w.setFlag(Qt.WindowTransparentForInput, bool(on))
+        if MAC and getattr(widget, "_mac_panel", False):
+            island_mac.make_panel(widget)          # Qt puts the window back at its own level after a flag change
 
 
 def chime(kind="info"):
@@ -2571,7 +2573,12 @@ class Host(QWidget):
     def mac_panel(self):
         """Above the menu bar on every Space and over fullscreen apps, no focus stealing (Boring Notch's panel), and
         tell the page the camera housing's size so the closed island leaves it a gap."""
+        self._mac_panel = True
         island_mac.make_panel(self)
+        if getattr(self, "_mac_keep", None) is None:      # Qt resets the level on show / flag changes: keep it there
+            self._mac_keep = QTimer(self)
+            self._mac_keep.timeout.connect(lambda: island_mac.keep_panel(self))
+            self._mac_keep.start(1000)
         try:
             n = island_mac.notch(self.screen())
         except Exception as e:
