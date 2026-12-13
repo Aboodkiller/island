@@ -80,3 +80,24 @@ jobs:
           gh release delete mac-logs --yes 2>/dev/null || true
           ls out
           gh release create mac-logs out/* --draft --target "${{ github.sha }}" --title "Mac test logs" --notes "Screenshots and a report from the last Mac run (${{ job.status }})."
+
+      - name: Publish the Mac beta (Island.dmg)
+        if: success() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="Island for Mac (beta) - Apple silicon (M1 and newer), macOS 14+.
+
+          1. Download Island.dmg, open it, drag Island into Applications.
+          2. First open: System Settings > Privacy & Security > Open Anyway (the app isn't notarized yet). Only once.
+          3. It lives in the notch: hover = the quick view, click = the full island, two-finger swipe down/up = open/close,
+             sideways = skip songs, Option+Space = the command bar. The menu-bar icon has Settings and Open at login.
+
+          Built and tested on a real Mac by GitHub Actions (run ${{ github.run_number }})."
+          if gh release view mac-beta >/dev/null 2>&1; then
+            gh release upload mac-beta build/mac/Island.dmg --clobber
+            gh release edit mac-beta --notes "$NOTES" --prerelease
+          else
+            gh release create mac-beta build/mac/Island.dmg --prerelease --target "${{ github.sha }}" \
+              --title "Island for Mac (beta)" --notes "$NOTES"
+          fi

@@ -17,6 +17,25 @@ volume/brightness, timers, notifications, desktop widgets and a phone remote, al
 
 Island starts at the top of your screen and opens **Island Setup** the first time (Tery skips it).
 
+## Island for Mac (beta)
+
+For **Apple silicon Macs (M1 and newer), macOS 14+**. Built like Boring Notch (it lives in the notch, above the menu bar,
+on every Space and over fullscreen apps) with everything Island does.
+
+1. Download **[Island.dmg](https://github.com/Aboodkiller/island/releases/download/mac-beta/Island.dmg)** (~170 MB),
+   open it and drag **Island** into **Applications**.
+2. The first time, macOS says it can't check the app (it isn't notarized yet): open **System Settings → Privacy &
+   Security**, scroll down, click **Open Anyway**. Only once.
+3. Island sits **in the notch**. On a MacBook with a notch it wraps around the camera; on other Macs it's a small pill at
+   the top.
+   - **Hover** the notch: the quick view (music, what's next, timers, shelf, mirror). **Click**: the full island.
+   - **Two-finger swipe down** on it opens it, **up** closes it; **sideways** skips songs.
+   - **⌥Space**: the command bar. The menu-bar icon has Settings, the dashboard, open at login and more.
+   - Volume keys show in the notch. Drop files on it to keep them on the shelf (AirDrop button included).
+
+Now playing works with every player (Spotify, Music, browsers, ...). Intel Mac? Run it from source:
+`pip install -r requirements-mac.txt && python island2.py`.
+
 ## Make it yours: Island Setup
 A small window with a few questions, about three minutes, no AI needed:
 
