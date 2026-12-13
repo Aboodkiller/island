@@ -264,6 +264,7 @@ class MediaWorker(threading.Thread):
         self.wake = threading.Event()
         self.lock = threading.Lock()
         self.lines, self.err = 0, []
+        self.check = threading.Event()
 
     def run(self):
         pl, fw = _vendor()
@@ -272,6 +273,7 @@ class MediaWorker(threading.Thread):
             return
         self.ok = True
         threading.Thread(target=self.ticker, daemon=True).start()
+        threading.Thread(target=self.checker, daemon=True).start()
         fails = 0
         while True:
             try:
@@ -365,6 +367,48 @@ class MediaWorker(threading.Thread):
             except Exception as e:
                 print("media tick:", e)
 
+    def _get(self, art):
+        pl, fw = _vendor()
+        r = subprocess.run(["/usr/bin/perl", pl, fw, "get"] + ([] if art else ["--no-artwork"]),
+                           capture_output=True, text=True, timeout=8)
+        out = r.stdout.strip()
+        return json.loads(out) if out else None
+
+    def checker(self):
+        """Safety net: on some Macs the stream never hears a player start (it only prints the state it began with).
+        Until the stream has shown it's alive, ask `get` now and then (no cover = cheap; the cover only for a new
+        song). Once the stream speaks on its own, this sleeps."""
+        time.sleep(4)
+        while True:
+            with self.lock:
+                playing, title = bool(self.state.get("playing")), self.state.get("title")
+            live = self.lines >= 2
+            self.check.wait(45.0 if live else 15.0 if self.idle else 2.5 if playing else 4.0)
+            self.check.clear()
+            if self.lines >= 2 and live:
+                continue
+            try:
+                j = self._get(False)
+            except Exception as e:
+                print("media check:", e)
+                time.sleep(10)
+                continue
+            if not isinstance(j, dict) or not j.get("title"):
+                if title:
+                    self.take({"diff": False, "payload": {}})
+                continue
+            with self.lock:
+                same = j.get("title") == self.state.get("title") and j.get("artist") == self.state.get("artist")
+                art = {k: self.state[k] for k in ("artworkData", "artworkMimeType") if k in self.state} if same else {}
+            if not same:
+                try:
+                    full = self._get(True)
+                    if isinstance(full, dict) and full.get("title") == j.get("title"):
+                        art = {k: full[k] for k in ("artworkData", "artworkMimeType") if k in full}
+                except Exception:
+                    pass
+            self.take({"diff": False, "payload": {**j, **art}})
+
     # -- controls (same names as the Windows worker)
     CMD = {"toggle": 2, "play": 0, "pause": 1, "next": 4, "prev": 5}
 
@@ -378,6 +422,7 @@ class MediaWorker(threading.Thread):
         else:
             self._adapter("send", str(self.CMD.get(what, 2)))
         threading.Timer(0.35, self.wake.set).start()
+        threading.Timer(0.6, self.check.set).start()          # the safety net looks right away too
 
     def seek(self, secs):
         mr = _mediaremote()
