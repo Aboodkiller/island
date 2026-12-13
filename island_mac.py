@@ -91,7 +91,7 @@ def hover_always(widget):
     try:
         view = objc.objc_object(c_void_p=int(widget.winId()))
         areas = list(view.trackingAreas() or [])
-        if any(a.userInfo() is not None and a.userInfo().get("island") for a in areas):
+        if any(int(a.options()) & TA_ALWAYS for a in areas):     # Qt 6.12's own area already is (0x287): nothing to do
             return True
         qt = next((a for a in areas if int(a.options()) & TA_MOVED and a.owner() is not None), None)
         if qt is None:

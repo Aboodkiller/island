@@ -230,6 +230,30 @@ def tracking():
 PLAYER = []
 
 
+STREAMS = {}
+
+
+def streams_start():
+    """Three adapter streams started BEFORE the player: which of them hear it start?"""
+    pl, fw = M._vendor()
+    if not pl:
+        return
+    for k, extra in (("plain", []), ("debounce", ["--debounce=80"]), ("nodiff", ["--no-diff", "--no-artwork"])):
+        STREAMS[k] = subprocess.Popen(["/usr/bin/perl", pl, fw, "stream"] + extra, stdout=subprocess.PIPE,
+                                      stderr=subprocess.PIPE, text=True)
+
+
+def streams_stop():
+    for k, p in STREAMS.items():
+        p.terminate()
+        try:
+            out, err = p.communicate(timeout=5)
+        except Exception as e:
+            out, err = "", str(e)
+        REPORT.setdefault("streams", {})[k] = dict(lines=len(out.splitlines()), out=out[-1200:], err=err[-400:])
+        print("stream", k, REPORT["streams"][k]["lines"], out[-300:].replace("\n", " | "), flush=True)
+
+
 def real_player():
     """A real now-playing app (mac/ci_player.py: AVPlayer + MPNowPlayingInfoCenter, like Spotify) playing a clip."""
     clip = os.path.join(OUT, "island-test.aiff")
@@ -339,15 +363,15 @@ seq = [            # (ms after the previous step, step)
                                          actions=["Done"], timeout=20, more=0))), (1500, shot("toast")),
     (300, js("setMode('pill')")), (1500, lambda: M.set_volume(30)), (900, shot("vol-hud", wait=False)),
     (1500, lambda: REPORT.__setitem__("volume_after", M.output_volume())),
-    (300, real_player), (5000, lambda: adapter_now("playing")), (100, lambda: worker_state("playing")), (500, shot("now-playing")),
+    (300, streams_start), (1500, real_player), (5000, lambda: adapter_now("playing")), (100, lambda: worker_state("playing")), (500, shot("now-playing")),
     (300, js("setMode('peek'); renderPeek()")), (2500, shot("now-playing-drawer")), (300, js("setMode('pill')")),
     (500, lambda: host.media.command("pause")), (2500, lambda: adapter_now("paused")), (100, lambda: worker_state("paused")), (300, shot("paused")),
     (300, lambda: host.media.command("play")), (2500, lambda: adapter_now("resumed")), (300, shot("resumed")),
-    (300, stop_player),
+    (300, streams_stop), (300, stop_player),
     (300, tracking), (300, js("S.compact=true; S.pillH=null; renderPill(); setMode('pill')")),
     (1500, mouse((512, 400), (512, 250), (512, 120), (512, 60), (512, 30), (500, 16), (512, 14))), (1800, shot("hover")),
     (300, mouse((512, 300), (700, 500), (900, 650))), (2500, shot("unhover")),
-    (300, mouse((512, 200), (512, 60), (512, 14), click=True)), (2500, shot("clicked")),
+    (300, mouse((512, 200), (512, 60), (512, 14))), (1500, mouse((512, 16), click=True)), (2500, shot("clicked")),
     (300, mouse((900, 650))), (300, js("setMode('pill')")),
     (300, lambda: level("end")), (300, ram), (300, done),
 ]

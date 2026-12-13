@@ -2600,7 +2600,8 @@ class Host(QWidget):
         self._mac_panel = True
         island_mac.make_panel(self)
         if getattr(self, "_mac_keep", None) is None:      # Qt resets the level on show / flag changes: keep it there
-            QTimer.singleShot(400, island_mac.step_back)
+            for ms in (400, 1500, 4000):                 # opening the app made it active: hand the focus back
+                QTimer.singleShot(ms, lambda: self.mode != "cmd" and island_mac.step_back())
             self._mac_keep = QTimer(self)
             self._mac_keep.timeout.connect(lambda: island_mac.keep_panel(self))
             self._mac_keep.start(1000)
