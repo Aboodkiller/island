@@ -468,6 +468,83 @@ def set_volume(pct):
     osa(f"set volume output volume {int(max(0, min(100, pct)))}")
 
 
+# ------------------------------------------------------------------ volume HUD (Core Audio, no subprocess)
+def _cc(s):
+    return int.from_bytes(s.encode(), "big")
+
+
+class _Addr(ctypes.Structure):
+    _fields_ = [("sel", ctypes.c_uint32), ("scope", ctypes.c_uint32), ("elem", ctypes.c_uint32)]
+
+
+_CA = []
+
+
+def _coreaudio():
+    if not _CA:
+        try:
+            ca = ctypes.CDLL("/System/Library/Frameworks/CoreAudio.framework/CoreAudio")
+            ca.AudioObjectGetPropertyData.restype = ctypes.c_int32
+            ca.AudioObjectGetPropertyData.argtypes = [ctypes.c_uint32, ctypes.POINTER(_Addr), ctypes.c_uint32,
+                                                      ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32), ctypes.c_void_p]
+            ca.AudioObjectHasProperty.restype = ctypes.c_bool
+            ca.AudioObjectHasProperty.argtypes = [ctypes.c_uint32, ctypes.POINTER(_Addr)]
+            _CA.append(ca)
+        except OSError as e:
+            print("mac: no Core Audio:", e)
+            _CA.append(None)
+    return _CA[0]
+
+
+def _prop(ca, obj, sel, scope, elem, ctype):
+    a = _Addr(_cc(sel), _cc(scope), elem)
+    if not ca.AudioObjectHasProperty(obj, ctypes.byref(a)):
+        return None
+    out, n = ctype(), ctypes.c_uint32(ctypes.sizeof(ctype))
+    if ca.AudioObjectGetPropertyData(obj, ctypes.byref(a), 0, None, ctypes.byref(n), ctypes.byref(out)) != 0:
+        return None
+    return out.value
+
+
+def output_volume():
+    """(volume 0..1, muted) of the current output device, or None (e.g. HDMI/AirPlay with no software volume)."""
+    ca = _coreaudio()
+    if not ca:
+        return None
+    dev = _prop(ca, 1, "dOut", "glob", 0, ctypes.c_uint32)          # the system object -> default output device
+    if not dev:
+        return None
+    v = _prop(ca, dev, "vmvc", "outp", 0, ctypes.c_float)          # the "main" volume the menu-bar slider shows
+    if v is None:
+        ch = [x for x in (_prop(ca, dev, "volm", "outp", e, ctypes.c_float) for e in (0, 1, 2)) if x is not None]
+        v = sum(ch) / len(ch) if ch else None
+    if v is None:
+        return None
+    m = _prop(ca, dev, "mute", "outp", 0, ctypes.c_uint32)
+    return round(float(v), 3), bool(m)
+
+
+class VolumeWatch(threading.Thread):
+    """Reads the output volume 4x a second (a plain Core Audio call, ~10 microseconds) and calls fn(v, muted)
+    when it changes - so the volume keys, the menu-bar slider and AirPods all show in the island."""
+
+    def __init__(self, fn):
+        super().__init__(daemon=True, name="mac-volume")
+        self.fn, self.stop = fn, False
+
+    def run(self):
+        last = output_volume()
+        while not self.stop:
+            time.sleep(0.25)
+            cur = output_volume()
+            if cur is not None and last is not None and cur != last:
+                try:
+                    self.fn(*cur)
+                except Exception as e:
+                    print("mac volume:", e)
+            last = cur if cur is not None else last
+
+
 def open_path(p):
     """Open a file, folder, app or link the Mac way."""
     try:

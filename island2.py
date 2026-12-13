@@ -3623,6 +3623,9 @@ class Host(QWidget):
                         island_mac.hotkey(island_mac.KEY_SPACE, island_mac.OPTION | island_mac.CONTROL, lambda: self.open_cmd(""))
                 if self.settings.get("hide_capture", False):
                     island_mac.hide_from_capture(self, True)
+                if getattr(self, "_mac_vol", None) is None and self.settings.get("volhud", True):
+                    self._mac_vol = island_mac.VolumeWatch(lambda v, m: self.win_sig.emit(("vol", dict(v=v, mute=m))))
+                    self._mac_vol.start()                     # volume keys / slider -> the island's volume HUD
             if self.state.get("dash") and getattr(self, "dash", None) is None:
                 scr = self.dash_screen()
                 if scr is not None:

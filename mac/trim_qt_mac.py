@@ -6,6 +6,7 @@ import glob
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 
@@ -28,6 +29,87 @@ def size(p):
         return os.path.getsize(p) if os.path.isfile(p) else 0
     return sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(p) for f in fs
                if os.path.isfile(os.path.join(d, f)))
+
+
+CPU = {"arm64": 0x0100000C, "x86_64": 0x01000007}
+TOOLS = {"qmlls", "qmlformat", "qmllint", "lupdate", "lrelease", "balsam", "balsamui", "qsb", "svgtoqml", "rcc", "uic",
+         "designer", "assistant", "linguist", "qmlcachegen", "qmlimportscanner", "qmltyperegistrar"}
+
+
+def thin(path, arch):
+    """A universal (fat) Mach-O file -> just the slice this Mac runs, like `lipo -thin`. Returns bytes saved."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(8)
+            if len(head) < 8:
+                return 0
+            magic, n = struct.unpack(">II", head)
+            if magic not in (0xCAFEBABE, 0xCAFEBABF) or not 0 < n < 20:     # 0xCAFEBABE is also a Java class file
+                return 0
+            wide = magic == 0xCAFEBABF
+            total = os.fstat(f.fileno()).st_size
+            slices = []
+            for _ in range(n):
+                if wide:
+                    cpu, _sub, off, size_, _al, _r = struct.unpack(">iiQQII", f.read(32))
+                else:
+                    cpu, _sub, off, size_, _al = struct.unpack(">iiIII", f.read(20))
+                if off + size_ > total:
+                    return 0
+                slices.append((cpu, off, size_))
+            pick = next((s for s in slices if s[0] == CPU[arch]), None)
+            if pick is None:
+                return 0
+            f.seek(pick[1])
+            data = f.read(pick[2])
+    except OSError:
+        return 0
+    mode = os.stat(path).st_mode
+    tmp = path + ".thin"
+    with open(tmp, "wb") as o:
+        o.write(data)
+    os.chmod(tmp, mode)
+    os.replace(tmp, path)
+    return total - len(data)
+
+
+def thin_tree(root, arch):
+    saved = 0
+    for d, dirs, files in os.walk(root):
+        for f in files:
+            p = os.path.join(d, f)
+            if not os.path.islink(p):
+                saved += thin(p, arch)
+    return saved
+
+
+def same_tree(a, b):
+    import filecmp
+    c = filecmp.dircmp(a, b)
+    if c.left_only or c.right_only or c.diff_files or c.funny_files:
+        return False
+    if any(not filecmp.cmp(os.path.join(a, f), os.path.join(b, f), shallow=False) for f in c.common_files):
+        return False
+    return all(same_tree(os.path.join(a, s), os.path.join(b, s)) for s in c.common_dirs)
+
+
+def framework_links(lib):
+    """pip can't install symlinks, so every framework carries a second copy of its Resources (WebEngine's is ~70 MB).
+    Put the standard layout back: Versions/Current -> A, and Resources -> Versions/Current/Resources."""
+    saved = 0
+    for fw in glob.glob(os.path.join(lib, "*.framework")):
+        vers = [v for v in glob.glob(os.path.join(fw, "Versions", "*")) if os.path.basename(v) != "Current"]
+        if len(vers) != 1:
+            continue
+        cur = os.path.join(fw, "Versions", "Current")
+        if not os.path.lexists(cur):
+            os.symlink(os.path.basename(vers[0]), cur)
+        top, inner = os.path.join(fw, "Resources"), os.path.join(vers[0], "Resources")
+        if os.path.isdir(top) and not os.path.islink(top) and os.path.isdir(inner) and same_tree(top, inner):
+            saved += size(top)
+            shutil.rmtree(top)
+            os.symlink(os.path.join("Versions", "Current", "Resources"), top)
+    return saved
 
 
 def main(pydir):
@@ -96,6 +178,27 @@ def main(pydir):
                 "lib/python3.*/lib-dynload/_tkinter*", "lib/libtcl*", "lib/libtk*", "lib/tcl*", "lib/tk*"):
         for p in glob.glob(os.path.join(pydir, rel)):
             drop(p)
+    for f in os.listdir(ps6):                   # Qt's developer tools (qmlls, lupdate, ...) and the type stubs
+        p = os.path.join(ps6, f)
+        if f in TOOLS or f.endswith(".pyi"):
+            drop(p)
+    drop(os.path.join(qt, "libexec"))
+    linked = " ".join(subprocess.run(["otool", "-L", b], capture_output=True, text=True).stdout
+                      for b in glob.glob(os.path.join(lib, "*.framework", "Versions", "*", "Qt*")) +
+                      glob.glob(os.path.join(plug, "*", "*.dylib")) if os.path.isfile(b))
+    if "libav" not in linked and "libsw" not in linked:   # FFmpeg is only for QtMultimedia (WebEngine has its own)
+        for f in glob.glob(os.path.join(lib, "libav*.dylib")) + glob.glob(os.path.join(lib, "libsw*.dylib")):
+            drop(f)
+    arch = os.uname().machine if os.uname().machine in CPU else None
+    if arch and os.environ.get("ISLAND_UNIVERSAL") != "1":
+        other = "x86_64" if arch == "arm64" else "arm64"
+        for f in glob.glob(os.path.join(lib, "QtWebEngineCore.framework", "**", f"v8_context_snapshot.{other}.bin"),
+                           recursive=True):
+            drop(f)
+        thinned = thin_tree(pydir, arch)
+        gone.append(thinned)
+        print(f"trim_qt_mac: {arch} only, {thinned / 2**20:.0f} MB of other-Mac code removed")
+    gone.append(framework_links(lib))
     print(f"trim_qt_mac: kept {len(need)} Qt frameworks ({', '.join(sorted(need))}), removed {len(gone)} items, "
           f"{sum(gone) / 2**20:.0f} MB")
 

@@ -78,9 +78,12 @@ def settle(name, then, t0=None):
     host.page.runJavaScript("MO.on", 0, got)
 
 
-def shot(name, screen=True):
+def shot(name, screen=True, wait=True):
     def f(nxt):
-        settle(name, lambda: _shot(name, screen, nxt))
+        if wait:
+            settle(name, lambda: _shot(name, screen, nxt))
+        else:
+            _shot(name, screen, nxt)
     f.chain = True
     return f
 
@@ -171,6 +174,7 @@ def report():
         r = subprocess.run(["/usr/bin/perl", pl, fw, "get"], capture_output=True, text=True, timeout=20)
         REPORT["adapter_get"] = dict(code=r.returncode, out=r.stdout[:300], err=r.stderr[:300])
     REPORT["media_worker_ok"] = bool(getattr(host.media, "ok", False))
+    REPORT["volume"] = M.output_volume()
     print("report", json.dumps(REPORT, default=str, indent=1), flush=True)
 
 
@@ -238,7 +242,8 @@ seq = [            # (ms after the previous step, step)
     (300, js("setMode('panel')")), (2000, shot("panel")),
     (300, lambda: host.js("toast", dict(cat="WA", kicker="Water", title="Drink a glass now", body="0.5 / 3 L today", body2="",
                                          actions=["Done"], timeout=20, more=0))), (1500, shot("toast")),
-    (300, js("setMode('pill')")), (1500, lambda: level("end")), (300, ram), (300, done),
+    (300, js("setMode('pill')")), (1500, lambda: M.set_volume(30)), (900, shot("vol-hud", wait=False)),
+    (1500, lambda: REPORT.__setitem__("volume_after", M.output_volume())), (300, lambda: level("end")), (300, ram), (300, done),
 ]
 QTimer.singleShot(500, start)
 QTimer.singleShot(180_000, app.quit)        # never hang the runner
